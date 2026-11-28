@@ -1836,17 +1836,11 @@ def cost_rows(root, target, all=False):
         try:
             with open(p, "rb") as f:
                 head = f.read(8192)
-        except OSError:
-            skipped["binary"] += 1
-            return
-        if b"\x00" in head:
-            skipped["binary"] += 1
-            return
-        try:
-            text = read_text(p)
-        except UnicodeDecodeError:
-            text = None
-        if text is None:
+                if b"\x00" in head:
+                    skipped["binary"] += 1
+                    return
+                text = (head + f.read()).decode("utf-8")
+        except (OSError, UnicodeDecodeError):
             skipped["binary"] += 1
             return
         rows.append({"rel": os.path.relpath(p, root), "tokens": est_tokens(text)})

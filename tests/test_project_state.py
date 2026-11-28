@@ -282,3 +282,12 @@ def test_cost_rejects_extra_paths_before_reporting_a_total(harness, tmp_path):
     assert "at most one path" in report
     assert "total" not in report
     assert "(1 file)" in harness("cost", "first file.md", "--all")
+
+
+def test_cost_counts_line_endings_as_stored(harness, tmp_path):
+    (tmp_path / "windows.txt").write_bytes(b"ab\r\n" * 4)
+    (tmp_path / "unix.txt").write_bytes(b"ab\n" * 4)
+    assert "~4 total" in harness("cost", "windows.txt")
+    report = harness("cost", "--all")
+    assert "~4  windows.txt" in report and "~3  unix.txt" in report
+    assert "~7 total" in report
