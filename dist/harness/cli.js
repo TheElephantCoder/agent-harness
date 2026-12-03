@@ -2576,11 +2576,12 @@ function cmdMemoryPrune() {
         const text = readText(archive);
         if (text !== null) {
             const lines = text.split("\n");
-            if (lines.length > 500) {
-                const trimmed = lines.slice(lines.length - 500);
+            const lineCount = lines.at(-1) === "" ? lines.length - 1 : lines.length;
+            if (lineCount > 500) {
+                const trimmed = lines.slice(lineCount - 500);
                 try {
                     fs.writeFileSync(archive, trimmed.join("\n"));
-                    console.log(`[harness] ok - archive rotated: ${lines.length} -> ${trimmed.length} lines (oldest dropped)`);
+                    console.log(`[harness] ok - archive rotated: ${lineCount} -> 500 lines (oldest dropped)`);
                 }
                 catch {
                     console.log("[harness] warn - could not rotate archive");

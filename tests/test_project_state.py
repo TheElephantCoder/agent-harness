@@ -291,3 +291,19 @@ def test_cost_counts_line_endings_as_stored(harness, tmp_path):
     report = harness("cost", "--all")
     assert "~4  windows.txt" in report and "~3  unix.txt" in report
     assert "~7 total" in report
+
+
+@pytest.mark.parametrize("terminator", ["", "\n"])
+def test_archive_rotation_keeps_the_latest_500_lines(harness, tmp_path, terminator):
+    (tmp_path / "MEMORY.md").write_text("small memory")
+    archive = tmp_path / "MEMORY.archive.md"
+    retained = "\n".join(f"note {i}" for i in range(500)) + terminator
+    archive.write_text(retained)
+    assert "archive rotated" not in harness("memory", "prune")
+    assert archive.read_text() == retained
+
+    archive.write_text("older note\n\n" + retained)
+    assert "502 -> 500 lines" in harness("memory", "prune")
+    assert archive.read_text() == retained
+    assert "archive rotated" not in harness("memory", "prune")
+    assert archive.read_text() == retained

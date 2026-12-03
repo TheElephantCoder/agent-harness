@@ -1161,12 +1161,13 @@ def cmd_memory_prune():
         text = read_text(archive)
         if text is not None:
             lines = text.split("\n")
-            if len(lines) > 500:
-                trimmed = lines[len(lines) - 500:]
+            line_count = len(lines) - 1 if lines[-1] == "" else len(lines)
+            if line_count > 500:
+                trimmed = lines[line_count - 500:]
                 try:
                     with open(archive, "w", encoding="utf-8") as f:
                         f.write("\n".join(trimmed))
-                    print(f"[harness] ok - archive rotated: {len(lines)} -> {len(trimmed)} lines (oldest dropped)")
+                    print(f"[harness] ok - archive rotated: {line_count} -> 500 lines (oldest dropped)")
                 except OSError:
                     print("[harness] warn - could not rotate archive")
     return True
