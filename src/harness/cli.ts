@@ -2754,8 +2754,8 @@ function cmdMemoryPrune(): boolean {
       console.log(
         `[harness] ok - memory ~${fmtTok(r.before)} -> ~${fmtTok(r.after)}, ${r.moved} lines archived`,
       );
+      refreshManifestSha(cwd, path.relative(cwd, mem));
     }
-    refreshManifestSha(cwd, path.relative(cwd, mem));
   }
   if (opts["archive-rotate"] !== false) {
     const base = mem.slice(0, -path.extname(mem).length);

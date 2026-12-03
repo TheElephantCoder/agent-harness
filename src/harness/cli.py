@@ -1154,7 +1154,7 @@ def cmd_memory_prune():
                 print(f"[harness] ok - memory ~{fmt_tok(r['before'])} - over budget but kept (recent-notes floor; archive manually)")
         else:
             print(f"[harness] ok - memory ~{fmt_tok(r['before'])} -> ~{fmt_tok(r['after'])}, {r['moved']} lines archived")
-    refresh_manifest_sha(cwd, os.path.relpath(mem, cwd))
+            refresh_manifest_sha(cwd, os.path.relpath(mem, cwd))
     if opts.get("archive-rotate", True) is not False:
         base, _ext = os.path.splitext(mem)
         archive = base + ".archive.md"

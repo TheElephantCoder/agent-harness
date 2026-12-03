@@ -307,3 +307,19 @@ def test_archive_rotation_keeps_the_latest_500_lines(harness, tmp_path, terminat
     assert archive.read_text() == retained
     assert "archive rotated" not in harness("memory", "prune")
     assert archive.read_text() == retained
+
+
+def test_prune_refreshes_memory_hash_only_when_it_moves_lines(harness, tmp_path):
+    harness("init")
+    manifest = tmp_path / ".harness/config.json"
+    original = manifest.read_bytes()
+    memory = tmp_path / "MEMORY.md"
+    memory.write_text("Manual edit\n")
+    assert "MEMORY.md" in harness("doctor", "--strict", status=1)
+    harness("memory", "prune")
+    assert manifest.read_bytes() == original
+    assert "MEMORY.md" in harness("doctor", "--strict", status=1)
+
+    memory.write_text(("x" * 500 + "\n") * 20)
+    assert "lines archived" in harness("memory", "prune")
+    harness("doctor", "--strict")
