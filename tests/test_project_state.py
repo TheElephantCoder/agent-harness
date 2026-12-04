@@ -323,3 +323,14 @@ def test_prune_refreshes_memory_hash_only_when_it_moves_lines(harness, tmp_path)
     memory.write_text(("x" * 500 + "\n") * 20)
     assert "lines archived" in harness("memory", "prune")
     harness("doctor", "--strict")
+
+
+def test_unicode_memory_at_budget_stays_intact(harness, tmp_path):
+    memory = tmp_path / "MEMORY.md"
+    line = "a" * 199 + "\U00010400" * 200 + "\n"
+    original = (line * 20).encode("utf-8")
+    memory.write_bytes(original)
+    assert "~2.0k total" in harness("cost", "MEMORY.md")
+    harness("memory", "prune")
+    assert memory.read_bytes() == original
+    assert not (tmp_path / "MEMORY.archive.md").exists()

@@ -1009,7 +1009,12 @@ function readText(p) {
 }
 // ~4 chars per token for markdown. always printed with a ~ prefix.
 export function estTokens(text) {
-    return Math.ceil(text.length / 4);
+    // Each supplementary code point occupies two UTF-16 units in JS.
+    let characters = text.length;
+    const supplementary = /[\u{10000}-\u{10FFFF}]/gu;
+    while (supplementary.test(text))
+        characters--;
+    return Math.ceil(characters / 4);
 }
 export function fmtTok(t) {
     return t >= 1000 ? `${(t / 1000).toFixed(1)}k` : `${t}`;
