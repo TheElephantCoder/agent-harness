@@ -1008,13 +1008,17 @@ function readText(p) {
     }
 }
 // ~4 chars per token for markdown. always printed with a ~ prefix.
-export function estTokens(text) {
+const CHARS_PER_TOKEN = 4;
+function characterCount(text) {
     // Each supplementary code point occupies two UTF-16 units in JS.
     let characters = text.length;
     const supplementary = /[\u{10000}-\u{10FFFF}]/gu;
     while (supplementary.test(text))
         characters--;
-    return Math.ceil(characters / 4);
+    return characters;
+}
+export function estTokens(text) {
+    return Math.ceil(characterCount(text) / CHARS_PER_TOKEN);
 }
 export function fmtTok(t) {
     return t >= 1000 ? `${(t / 1000).toFixed(1)}k` : `${t}`;
@@ -2519,13 +2523,13 @@ export function pruneFile(abs, budget) {
         return { before, after: before, moved: 0 };
     const lines = text.split("\n");
     const kept = [];
-    let count = 0;
-    for (const l of lines) {
-        const t = estTokens(l + "\n");
-        if (kept.length >= 10 && count + t > budget)
+    const maxCharacters = budget * CHARS_PER_TOKEN;
+    let characters = 0;
+    for (const line of lines) {
+        characters += characterCount(line) + (kept.length ? 1 : 0);
+        if (kept.length >= 10 && characters > maxCharacters)
             break;
-        kept.push(l);
-        count += t;
+        kept.push(line);
     }
     const rest = lines.slice(kept.length);
     if (rest.length === 0 || (rest.length === 1 && rest[0] === "")) {

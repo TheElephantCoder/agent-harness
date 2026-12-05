@@ -334,3 +334,16 @@ def test_unicode_memory_at_budget_stays_intact(harness, tmp_path):
     harness("memory", "prune")
     assert memory.read_bytes() == original
     assert not (tmp_path / "MEMORY.archive.md").exists()
+
+
+def test_prune_rounds_the_whole_retained_prefix(harness, tmp_path):
+    memory = tmp_path / "MEMORY.md"
+    notes = [f"{i:04d}" for i in range(1600)]
+    notes[-1] += "\U00010400"
+    retained = "\n".join(notes)
+    assert len(retained) == 8000
+    memory.write_text(retained + "\noverflow")
+    harness("memory", "prune")
+    assert memory.read_text() == retained
+    archive = (tmp_path / "MEMORY.archive.md").read_text()
+    assert archive.split("\n\n", 1)[1] == "overflow\n"

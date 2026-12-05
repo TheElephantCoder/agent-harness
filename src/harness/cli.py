@@ -459,8 +459,10 @@ def read_text(p):
     except OSError:
         return None
 
+CHARS_PER_TOKEN = 4
+
 def est_tokens(text):
-    return (len(text) + 3) // 4
+    return (len(text) + CHARS_PER_TOKEN - 1) // CHARS_PER_TOKEN
 
 def fmt_tok(t):
     return f"{t / 1000:.1f}k" if t >= 1000 else str(t)
@@ -1107,13 +1109,14 @@ def prune_file(abs_path, budget):
     if before <= budget:
         return {"before": before, "after": before, "moved": 0}
     lines = text.split("\n")
-    kept, count = [], 0
-    for l in lines:
-        t = est_tokens(l + "\n")
-        if len(kept) >= 10 and count + t > budget:
+    kept = []
+    max_characters = budget * CHARS_PER_TOKEN
+    characters = 0
+    for line in lines:
+        characters += len(line) + (1 if kept else 0)
+        if len(kept) >= 10 and characters > max_characters:
             break
-        kept.append(l)
-        count += t
+        kept.append(line)
     rest = lines[len(kept):]
     if not rest or rest == [""]:
         return {"before": before, "after": before, "moved": 0}
