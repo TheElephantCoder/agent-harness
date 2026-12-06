@@ -1101,8 +1101,14 @@ def cmd_doctor(args=None):
                           "warnings": jWarns, "version": VERSION}, indent=2))
     return state["ok"]
 
+def read_memory_text(path):
+    try:
+        return read_text(path)
+    except UnicodeDecodeError:
+        return None
+
 def prune_file(abs_path, budget):
-    text = read_text(abs_path)
+    text = read_memory_text(abs_path)
     if text is None:
         return None
     before = est_tokens(text)
@@ -1143,7 +1149,10 @@ def cmd_memory_prune():
         print("[harness] optimize - no MEMORY.md here (run harness init)")
         return True
     if opts.get("prune-memory", True) is False:
-        text = read_text(mem) or ""
+        text = read_memory_text(mem)
+        if text is None:
+            print("[harness] FAIL - cannot read MEMORY.md as UTF-8")
+            return False
         print(f"[harness] info - prune-memory off, MEMORY.md ~{fmt_tok(est_tokens(text))} (enable: harness optimizations enable prune-memory)")
     else:
         r = prune_file(mem, 2000)
@@ -1161,7 +1170,7 @@ def cmd_memory_prune():
     if opts.get("archive-rotate", True) is not False:
         base, _ext = os.path.splitext(mem)
         archive = base + ".archive.md"
-        text = read_text(archive)
+        text = read_memory_text(archive)
         if text is not None:
             lines = text.split("\n")
             line_count = len(lines) - 1 if lines[-1] == "" else len(lines)
@@ -2205,8 +2214,11 @@ def cmd_memory_sync(note):
         print("[harness] memory sync - give a note to append")
         return False
     mem_file = os.path.join(os.getcwd(), "MEMORY.md")
-    if read_text(mem_file) is None:
-        print("[harness] memory - no MEMORY.md here (run harness init)")
+    if read_memory_text(mem_file) is None:
+        if os.path.exists(mem_file):
+            print("[harness] FAIL - cannot read MEMORY.md as UTF-8")
+        else:
+            print("[harness] memory - no MEMORY.md here (run harness init)")
         return False
     stamp = time.strftime("%Y-%m-%d", time.gmtime())
     try:
@@ -2217,7 +2229,7 @@ def cmd_memory_sync(note):
         return False
     refresh_manifest_sha(os.getcwd(), "MEMORY.md")
     if read_optimizations(os.getcwd()).get("prune-memory", True) is False:
-        t = est_tokens(read_text(mem_file) or "")
+        t = est_tokens(read_memory_text(mem_file) or "")
         print(f"[harness] ok - memory synced (~{fmt_tok(t)}, pruning off)")
         return True
     r = prune_file(mem_file, 2000)

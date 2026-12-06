@@ -347,3 +347,28 @@ def test_prune_rounds_the_whole_retained_prefix(harness, tmp_path):
     assert memory.read_text() == retained
     archive = (tmp_path / "MEMORY.archive.md").read_text()
     assert archive.split("\n\n", 1)[1] == "overflow\n"
+
+
+@pytest.mark.parametrize("command", [("prune",), ("sync", "New note")])
+def test_memory_rejects_invalid_utf8_before_writing(harness, tmp_path, command):
+    memory = tmp_path / "MEMORY.md"
+    archive = tmp_path / "MEMORY.archive.md"
+    original = (b"x" * 500 + b"\n") * 20 + b"bad byte: \xff"
+    memory.write_bytes(original)
+    archive.write_bytes(b"Previous notes\n")
+    assert "MEMORY.md" in harness("memory", *command, status=1)
+    assert memory.read_bytes() == original
+    assert archive.read_bytes() == b"Previous notes\n"
+
+    memory.write_text("Valid replacement character: \ufffd\n")
+    harness("memory", *command)
+    assert "\ufffd" in memory.read_text()
+
+
+def test_prune_skips_rotation_of_undecodable_archive(harness, tmp_path):
+    (tmp_path / "MEMORY.md").write_text("Current notes\n")
+    archive = tmp_path / "MEMORY.archive.md"
+    original = b"note\n" * 501 + b"\xff"
+    archive.write_bytes(original)
+    assert "archive rotated" not in harness("memory", "prune")
+    assert archive.read_bytes() == original

@@ -2513,9 +2513,18 @@ function cmdDoctor(flags) {
     }
     return ok;
 }
+function readMemoryText(file) {
+    try {
+        const bytes = fs.readFileSync(file);
+        return isUtf8(bytes) ? bytes.toString("utf8") : null;
+    }
+    catch {
+        return null;
+    }
+}
 // prune a markdown file to a token budget, archiving overflow. no data loss.
 export function pruneFile(abs, budget) {
-    const text = readText(abs);
+    const text = readMemoryText(abs);
     if (text === null)
         return null;
     const before = estTokens(text);
@@ -2560,8 +2569,12 @@ function cmdMemoryPrune() {
         return true;
     }
     if (opts["prune-memory"] === false) {
-        const text = readText(mem);
-        console.log(`[harness] info - prune-memory off, MEMORY.md ~${fmtTok(estTokens(text ?? ""))} (enable: harness optimizations enable prune-memory)`);
+        const text = readMemoryText(mem);
+        if (text === null) {
+            console.log("[harness] FAIL - cannot read MEMORY.md as UTF-8");
+            return false;
+        }
+        console.log(`[harness] info - prune-memory off, MEMORY.md ~${fmtTok(estTokens(text))} (enable: harness optimizations enable prune-memory)`);
     }
     else {
         const r = pruneFile(mem, 2000);
@@ -2582,7 +2595,7 @@ function cmdMemoryPrune() {
     if (opts["archive-rotate"] !== false) {
         const base = mem.slice(0, -path.extname(mem).length);
         const archive = `${base}.archive.md`;
-        const text = readText(archive);
+        const text = readMemoryText(archive);
         if (text !== null) {
             const lines = text.split("\n");
             const lineCount = lines.at(-1) === "" ? lines.length - 1 : lines.length;
@@ -2717,8 +2730,10 @@ function refreshManifestSha(cwd, rel) {
 }
 function cmdMemorySync(note) {
     const memFile = path.join(process.cwd(), "MEMORY.md");
-    if (readText(memFile) === null) {
-        console.log("[harness] memory - no MEMORY.md here (run harness init)");
+    if (readMemoryText(memFile) === null) {
+        console.log(fs.existsSync(memFile)
+            ? "[harness] FAIL - cannot read MEMORY.md as UTF-8"
+            : "[harness] memory - no MEMORY.md here (run harness init)");
         return false;
     }
     const stamp = new Date().toISOString().slice(0, 10);
@@ -2732,7 +2747,7 @@ function cmdMemorySync(note) {
     refreshManifestSha(process.cwd(), "MEMORY.md");
     const opts = readOptimizations(process.cwd());
     if (opts["prune-memory"] === false) {
-        const t = estTokens(readText(memFile) ?? "");
+        const t = estTokens(readMemoryText(memFile) ?? "");
         console.log(`[harness] ok - memory synced (~${fmtTok(t)}, pruning off)`);
         return true;
     }
