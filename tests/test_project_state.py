@@ -372,3 +372,22 @@ def test_prune_skips_rotation_of_undecodable_archive(harness, tmp_path):
     archive.write_bytes(original)
     assert "archive rotated" not in harness("memory", "prune")
     assert archive.read_bytes() == original
+
+
+def test_skill_preserves_windows_line_endings(harness, tmp_path):
+    source = Path(make_skill(tmp_path))
+    skill = source / "SKILL.md"
+    original = skill.read_text().replace("\n", "\r\n").encode()
+    skill.write_bytes(original)
+    harness("skill", "add", "--path", str(source))
+    installed = tmp_path / ".harness/skills/routes/SKILL.md"
+    assert installed.read_bytes() == original
+    harness("skill", "verify", "routes")
+
+    updated = original + b"Check redirects.\r\n"
+    skill.write_bytes(updated)
+    harness("skill", "update", "routes")
+    assert installed.read_bytes() == updated
+    harness("skill", "verify", "routes")
+    installed.write_bytes(updated.replace(b"\r\n", b"\n"))
+    assert "modified" in harness("skill", "verify", "routes", status=1)

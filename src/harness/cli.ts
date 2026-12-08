@@ -1097,10 +1097,12 @@ export function fmtTok(t: number): string {
   return t >= 1000 ? `${(t / 1000).toFixed(1)}k` : `${t}`;
 }
 
+const FRONTMATTER = /^---\r?\n([\s\S]*?)\r?\n---(?:\r?\n|$)/;
+
 export function parseFrontmatter(
   text: string,
 ): { name: string; desc: string } | null {
-  const m = /^---\n([\s\S]*?)\n---(?:\n|$)/.exec(text);
+  const m = FRONTMATTER.exec(text);
   if (!m) return null;
   const out: Record<string, string> = {};
   for (const line of m[1].split("\n")) {
@@ -1439,7 +1441,7 @@ const AUTO_MARKERS: Record<string, string> = {
 };
 
 export function stripFm(text: string): string {
-  return text.replace(/^---\n[\s\S]*?\n---(?:\n|$)/, "");
+  return text.replace(FRONTMATTER, "");
 }
 
 // first "# comment" line of a hook script (shebang excluded by the space).

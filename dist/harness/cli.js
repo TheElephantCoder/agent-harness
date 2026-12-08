@@ -1023,8 +1023,9 @@ export function estTokens(text) {
 export function fmtTok(t) {
     return t >= 1000 ? `${(t / 1000).toFixed(1)}k` : `${t}`;
 }
+const FRONTMATTER = /^---\r?\n([\s\S]*?)\r?\n---(?:\r?\n|$)/;
 export function parseFrontmatter(text) {
-    const m = /^---\n([\s\S]*?)\n---(?:\n|$)/.exec(text);
+    const m = FRONTMATTER.exec(text);
     if (!m)
         return null;
     const out = {};
@@ -1334,7 +1335,7 @@ const AUTO_MARKERS = {
     generic: "",
 };
 export function stripFm(text) {
-    return text.replace(/^---\n[\s\S]*?\n---(?:\n|$)/, "");
+    return text.replace(FRONTMATTER, "");
 }
 // first "# comment" line of a hook script (shebang excluded by the space).
 function hookBlurb(root, rel) {

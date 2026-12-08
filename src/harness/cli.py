@@ -452,9 +452,9 @@ def show_settings():
             ask_question("Press Enter to return to Settings.")
 
 
-def read_text(p):
+def read_text(p, *, newline=None):
     try:
-        with open(p, encoding="utf-8") as f:
+        with open(p, encoding="utf-8", newline=newline) as f:
             return f.read()
     except OSError:
         return None
@@ -1257,7 +1257,7 @@ def sha256(text):
 def strip_fm(text):
     # same fence rule as parse_frontmatter, else a file ending at the
     # closing fence keeps two frontmatter blocks after strip.
-    return re.sub(r"^---\n[\s\S]*?\n---(?:\n|$)", "", text, count=1)
+    return re.sub(r"^---\r?\n[\s\S]*?\r?\n---(?:\r?\n|$)", "", text, count=1)
 
 def hook_blurb(root, rel):
     text = read_text(os.path.join(root, rel))
@@ -1303,11 +1303,11 @@ AUTO_MARKERS = {"claude": ".claude", "cursor": ".cursor", "opencode": "opencode.
                 "codex": ".agents", "kiro-cli": ".kiro", "kiro-desktop": ".kiro",
                 "aider": ".aider.conf.yml", "cline": ".clinerules", "generic": ""}
 
-def write_project_file(file, text, replace, executable=False):
+def write_project_file(file, text, replace, executable=False, *, newline=None):
     parent = os.path.dirname(file)
     os.makedirs(parent, exist_ok=True)
     if not replace:
-        stream = open(file, "x", encoding="utf-8")
+        stream = open(file, "x", encoding="utf-8", newline=newline)
         try:
             with stream:
                 stream.write(text)
@@ -1320,7 +1320,7 @@ def write_project_file(file, text, replace, executable=False):
     mode = 0o755 if executable else stat.S_IMODE(os.stat(file).st_mode)
     with tempfile.TemporaryDirectory(prefix=".harness-write-", dir=parent) as stage:
         temp = os.path.join(stage, "file")
-        with open(temp, "w", encoding="utf-8") as stream:
+        with open(temp, "w", encoding="utf-8", newline=newline) as stream:
             stream.write(text)
         os.chmod(temp, mode)
         os.replace(temp, file)
@@ -2178,7 +2178,7 @@ def read_added_skills(cwd):
 
 def verify_added_skill(cwd, a):
     p = os.path.join(cwd, ".harness", "skills", str(a.get("name", "")), "SKILL.md")
-    text = read_text(p)
+    text = read_text(p, newline="")
     if text is None:
         return f"{a.get('name')} (missing)"
     if sha256(text) != a.get("sha256"):
@@ -2447,7 +2447,7 @@ def finish_skill_add(body, repo_label, ref):
                                          "sha256": sha256(body),
                                          "ts": time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime())})
             json.dump(state, stream, indent=2)
-        write_project_file(target, body, False)
+        write_project_file(target, body, False, newline="")
         try:
             os.replace(lock, manifest)
             published = True
@@ -2484,7 +2484,7 @@ def add_from_dir(d):
     if not cands:
         print(f"[harness] skill add - no SKILL.md in {d} (want SKILL.md at root or skills/<name>/SKILL.md)")
         return False
-    body = read_text(cands[0])
+    body = read_text(cands[0], newline="")
     if body is None:
         print(f"[harness] skill add - cannot read {cands[0]}")
         return False
@@ -2647,7 +2647,7 @@ def cmd_skill_update(name):
             pass
         for candidate in cands:
             try:
-                text = read_text(candidate)
+                text = read_text(candidate, newline="")
             except UnicodeDecodeError:
                 continue
             frontmatter = parse_frontmatter(text) if text is not None else None
@@ -2678,14 +2678,14 @@ def cmd_skill_update(name):
         print(f"[harness] skill update - fetched body fails validation (name must stay {name})")
         return False
     dest = os.path.join(cwd, ".harness", "skills", name, "SKILL.md")
-    current = read_text(dest)
+    current = read_text(dest, newline="")
     digest = sha256(body)
     if current == body and entry.get("sha256") == digest:
         print(f"[harness] ok - skill {name} already up to date")
         return True
     if current != body:
         try:
-            write_project_file(dest, body, current is not None)
+            write_project_file(dest, body, current is not None, newline="")
         except OSError:
             print(f"[harness] skill update - could not write {dest}")
             return False
