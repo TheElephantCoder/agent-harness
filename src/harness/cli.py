@@ -2178,10 +2178,12 @@ def read_added_skills(cwd):
 
 def verify_added_skill(cwd, a):
     p = os.path.join(cwd, ".harness", "skills", str(a.get("name", "")), "SKILL.md")
-    text = read_text(p, newline="")
-    if text is None:
+    try:
+        with open(p, "rb") as skill:
+            digest = hashlib.sha256(skill.read()).hexdigest()
+    except OSError:
         return f"{a.get('name')} (missing)"
-    if sha256(text) != a.get("sha256"):
+    if digest != a.get("sha256"):
         return f"{a.get('name')} (modified)"
     return None
 

@@ -1455,8 +1455,8 @@ function hookBlurb(root: string, rel: string): string {
   return rel;
 }
 
-export function sha256(text: string): string {
-  return createHash("sha256").update(text, "utf8").digest("hex");
+export function sha256(data: string | Buffer): string {
+  return createHash("sha256").update(data).digest("hex");
 }
 
 const OPENCODE_PLUGIN = `// harness opencode plugin: wires .harness/hooks into tool events.
@@ -3317,9 +3317,13 @@ function verifyAddedSkill(cwd: string, a: AddedSkill): string | null {
     String(a.name ?? ""),
     "SKILL.md",
   );
-  const text = readText(p);
-  if (text === null) return `${a.name} (missing)`;
-  if (sha256(text) !== a.sha256) return `${a.name} (modified)`;
+  let bytes: Buffer;
+  try {
+    bytes = fs.readFileSync(p);
+  } catch {
+    return `${a.name} (missing)`;
+  }
+  if (sha256(bytes) !== a.sha256) return `${a.name} (modified)`;
   return null;
 }
 

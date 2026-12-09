@@ -391,3 +391,22 @@ def test_skill_preserves_windows_line_endings(harness, tmp_path):
     harness("skill", "verify", "routes")
     installed.write_bytes(updated.replace(b"\r\n", b"\n"))
     assert "modified" in harness("skill", "verify", "routes", status=1)
+
+
+def test_skill_verification_hashes_exact_bytes(harness, tmp_path):
+    harness("init")
+    source = Path(make_skill(tmp_path))
+    skill = source / "SKILL.md"
+    original = skill.read_bytes() + b"Replacement character: \xef\xbf\xbd\n"
+    skill.write_bytes(original)
+    harness("skill", "add", "--path", str(source))
+    installed = tmp_path / ".harness/skills/routes/SKILL.md"
+    harness("skill", "verify", "routes")
+
+    installed.write_bytes(original.replace(b"\xef\xbf\xbd", b"\xff"))
+    assert "routes (modified)" in harness("skill", "verify", "routes", status=1)
+    assert "routes (modified)" in harness("doctor", "--strict", status=1)
+    installed.write_bytes(original)
+    harness("doctor", "--strict")
+    installed.unlink()
+    assert "routes (missing)" in harness("skill", "verify", "routes", status=1)
