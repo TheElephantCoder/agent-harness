@@ -2176,12 +2176,18 @@ def read_added_skills(cwd):
         return added, False
     return [], True
 
+def installed_skill_digest(path):
+    try:
+        with open(path, "rb") as skill:
+            return hashlib.sha256(skill.read()).hexdigest()
+    except OSError:
+        return None
+
+
 def verify_added_skill(cwd, a):
     p = os.path.join(cwd, ".harness", "skills", str(a.get("name", "")), "SKILL.md")
-    try:
-        with open(p, "rb") as skill:
-            digest = hashlib.sha256(skill.read()).hexdigest()
-    except OSError:
+    digest = installed_skill_digest(p)
+    if digest is None:
         return f"{a.get('name')} (missing)"
     if digest != a.get("sha256"):
         return f"{a.get('name')} (modified)"
@@ -2680,14 +2686,14 @@ def cmd_skill_update(name):
         print(f"[harness] skill update - fetched body fails validation (name must stay {name})")
         return False
     dest = os.path.join(cwd, ".harness", "skills", name, "SKILL.md")
-    current = read_text(dest, newline="")
+    current_digest = installed_skill_digest(dest)
     digest = sha256(body)
-    if current == body and entry.get("sha256") == digest:
+    if current_digest == digest and entry.get("sha256") == digest:
         print(f"[harness] ok - skill {name} already up to date")
         return True
-    if current != body:
+    if current_digest != digest:
         try:
-            write_project_file(dest, body, current is not None, newline="")
+            write_project_file(dest, body, current_digest is not None, newline="")
         except OSError:
             print(f"[harness] skill update - could not write {dest}")
             return False

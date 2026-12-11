@@ -3082,16 +3082,20 @@ function readAddedSkills(cwd) {
         return { added: [], corrupt: true };
     }
 }
-function verifyAddedSkill(cwd, a) {
-    const p = path.join(cwd, ".harness", "skills", String(a.name ?? ""), "SKILL.md");
-    let bytes;
+function installedSkillDigest(file) {
     try {
-        bytes = fs.readFileSync(p);
+        return sha256(fs.readFileSync(file));
     }
     catch {
-        return `${a.name} (missing)`;
+        return null;
     }
-    if (sha256(bytes) !== a.sha256)
+}
+function verifyAddedSkill(cwd, a) {
+    const p = path.join(cwd, ".harness", "skills", String(a.name ?? ""), "SKILL.md");
+    const digest = installedSkillDigest(p);
+    if (digest === null)
+        return `${a.name} (missing)`;
+    if (digest !== a.sha256)
         return `${a.name} (modified)`;
     return null;
 }
@@ -3170,15 +3174,15 @@ async function cmdSkillUpdate(name) {
         return false;
     }
     const file = path.join(cwd, ".harness", "skills", name, "SKILL.md");
-    const current = readText(file);
+    const currentDigest = installedSkillDigest(file);
     const digest = sha256(body);
-    if (current === body && entry.sha256 === digest) {
+    if (currentDigest === digest && entry.sha256 === digest) {
         console.log(`[harness] ok - skill ${name} already up to date`);
         return true;
     }
-    if (current !== body) {
+    if (currentDigest !== digest) {
         try {
-            writeProjectFile(file, body, current !== null);
+            writeProjectFile(file, body, currentDigest !== null);
         }
         catch {
             console.log(`[harness] skill update - could not write ${file}`);

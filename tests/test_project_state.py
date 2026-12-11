@@ -410,3 +410,22 @@ def test_skill_verification_hashes_exact_bytes(harness, tmp_path):
     harness("doctor", "--strict")
     installed.unlink()
     assert "routes (missing)" in harness("skill", "verify", "routes", status=1)
+
+
+def test_skill_update_repairs_undecodable_installation(harness, tmp_path):
+    source = Path(make_skill(tmp_path))
+    skill = source / "SKILL.md"
+    original = skill.read_bytes() + b"Replacement character: \xef\xbf\xbd\n"
+    skill.write_bytes(original)
+    harness("skill", "add", "--path", str(source))
+    installed = tmp_path / ".harness/skills/routes/SKILL.md"
+    installed.write_bytes(original.replace(b"\xef\xbf\xbd", b"\xff"))
+
+    harness("skill", "update", "routes")
+    assert installed.read_bytes() == original
+    harness("skill", "verify", "routes")
+    assert "already up to date" in harness("skill", "update", "routes")
+    installed.unlink()
+    harness("skill", "update", "routes")
+    assert installed.read_bytes() == original
+    harness("skill", "verify", "routes")
