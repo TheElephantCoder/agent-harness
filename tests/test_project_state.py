@@ -429,3 +429,27 @@ def test_skill_update_repairs_undecodable_installation(harness, tmp_path):
     harness("skill", "update", "routes")
     assert installed.read_bytes() == original
     harness("skill", "verify", "routes")
+
+
+def test_local_skill_rejects_invalid_source_bytes(harness, tmp_path):
+    source = Path(make_skill(tmp_path))
+    skill = source / "SKILL.md"
+    original = skill.read_bytes()
+    skill.write_bytes(original + b"\xff")
+    assert "cannot read" in harness("skill", "add", "--path", str(source), status=1)
+    manifest = tmp_path / ".harness/config.json"
+    installed = tmp_path / ".harness/skills/routes/SKILL.md"
+    assert not manifest.exists()
+    assert not installed.exists()
+
+    skill.write_bytes(original)
+    harness("skill", "add", "--path", str(source))
+    pin = manifest.read_bytes()
+    skill.write_bytes(original + b"\xff")
+    assert "could not re-fetch" in harness("skill", "update", "routes", status=1)
+    assert manifest.read_bytes() == pin
+    assert installed.read_bytes() == original
+    skill.write_bytes(original + b"New instructions.\n")
+    harness("skill", "update", "routes")
+    assert installed.read_bytes() == skill.read_bytes()
+    harness("skill", "verify", "routes")

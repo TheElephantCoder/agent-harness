@@ -1101,14 +1101,14 @@ def cmd_doctor(args=None):
                           "warnings": jWarns, "version": VERSION}, indent=2))
     return state["ok"]
 
-def read_memory_text(path):
+def read_utf8_text(path, *, newline=None):
     try:
-        return read_text(path)
+        return read_text(path, newline=newline)
     except UnicodeDecodeError:
         return None
 
 def prune_file(abs_path, budget):
-    text = read_memory_text(abs_path)
+    text = read_utf8_text(abs_path)
     if text is None:
         return None
     before = est_tokens(text)
@@ -1149,7 +1149,7 @@ def cmd_memory_prune():
         print("[harness] optimize - no MEMORY.md here (run harness init)")
         return True
     if opts.get("prune-memory", True) is False:
-        text = read_memory_text(mem)
+        text = read_utf8_text(mem)
         if text is None:
             print("[harness] FAIL - cannot read MEMORY.md as UTF-8")
             return False
@@ -1170,7 +1170,7 @@ def cmd_memory_prune():
     if opts.get("archive-rotate", True) is not False:
         base, _ext = os.path.splitext(mem)
         archive = base + ".archive.md"
-        text = read_memory_text(archive)
+        text = read_utf8_text(archive)
         if text is not None:
             lines = text.split("\n")
             line_count = len(lines) - 1 if lines[-1] == "" else len(lines)
@@ -2222,7 +2222,7 @@ def cmd_memory_sync(note):
         print("[harness] memory sync - give a note to append")
         return False
     mem_file = os.path.join(os.getcwd(), "MEMORY.md")
-    if read_memory_text(mem_file) is None:
+    if read_utf8_text(mem_file) is None:
         if os.path.exists(mem_file):
             print("[harness] FAIL - cannot read MEMORY.md as UTF-8")
         else:
@@ -2237,7 +2237,7 @@ def cmd_memory_sync(note):
         return False
     refresh_manifest_sha(os.getcwd(), "MEMORY.md")
     if read_optimizations(os.getcwd()).get("prune-memory", True) is False:
-        t = est_tokens(read_memory_text(mem_file) or "")
+        t = est_tokens(read_utf8_text(mem_file) or "")
         print(f"[harness] ok - memory synced (~{fmt_tok(t)}, pruning off)")
         return True
     r = prune_file(mem_file, 2000)
@@ -2492,7 +2492,7 @@ def add_from_dir(d):
     if not cands:
         print(f"[harness] skill add - no SKILL.md in {d} (want SKILL.md at root or skills/<name>/SKILL.md)")
         return False
-    body = read_text(cands[0], newline="")
+    body = read_utf8_text(cands[0], newline="")
     if body is None:
         print(f"[harness] skill add - cannot read {cands[0]}")
         return False
@@ -2654,10 +2654,7 @@ def cmd_skill_update(name):
         except OSError:
             pass
         for candidate in cands:
-            try:
-                text = read_text(candidate, newline="")
-            except UnicodeDecodeError:
-                continue
+            text = read_utf8_text(candidate, newline="")
             frontmatter = parse_frontmatter(text) if text is not None else None
             if frontmatter and sanitize_skill_name(frontmatter["name"]) == name:
                 body = text

@@ -2696,7 +2696,7 @@ function cmdDoctor(flags: string[]): boolean {
   return ok;
 }
 
-function readMemoryText(file: string): string | null {
+function readUtf8Text(file: string): string | null {
   try {
     const bytes = fs.readFileSync(file);
     return isUtf8(bytes) ? bytes.toString("utf8") : null;
@@ -2710,7 +2710,7 @@ export function pruneFile(
   abs: string,
   budget: number,
 ): { before: number; after: number; moved: number } | null {
-  const text = readMemoryText(abs);
+  const text = readUtf8Text(abs);
   if (text === null) return null;
   const before = estTokens(text);
   if (before <= budget) return { before, after: before, moved: 0 };
@@ -2755,7 +2755,7 @@ function cmdMemoryPrune(): boolean {
     return true;
   }
   if (opts["prune-memory"] === false) {
-    const text = readMemoryText(mem);
+    const text = readUtf8Text(mem);
     if (text === null) {
       console.log("[harness] FAIL - cannot read MEMORY.md as UTF-8");
       return false;
@@ -2785,7 +2785,7 @@ function cmdMemoryPrune(): boolean {
   if (opts["archive-rotate"] !== false) {
     const base = mem.slice(0, -path.extname(mem).length);
     const archive = `${base}.archive.md`;
-    const text = readMemoryText(archive);
+    const text = readUtf8Text(archive);
     if (text !== null) {
       const lines = text.split("\n");
       const lineCount = lines.at(-1) === "" ? lines.length - 1 : lines.length;
@@ -2924,7 +2924,7 @@ function refreshManifestSha(cwd: string, rel: string): boolean {
 
 function cmdMemorySync(note: string): boolean {
   const memFile = path.join(process.cwd(), "MEMORY.md");
-  if (readMemoryText(memFile) === null) {
+  if (readUtf8Text(memFile) === null) {
     console.log(fs.existsSync(memFile)
       ? "[harness] FAIL - cannot read MEMORY.md as UTF-8"
       : "[harness] memory - no MEMORY.md here (run harness init)");
@@ -2940,7 +2940,7 @@ function cmdMemorySync(note: string): boolean {
   refreshManifestSha(process.cwd(), "MEMORY.md");
   const opts = readOptimizations(process.cwd());
   if (opts["prune-memory"] === false) {
-    const t = estTokens(readMemoryText(memFile) ?? "");
+    const t = estTokens(readUtf8Text(memFile) ?? "");
     console.log(`[harness] ok - memory synced (~${fmtTok(t)}, pruning off)`);
     return true;
   }
@@ -3189,7 +3189,7 @@ function addFromDir(dir: string): boolean {
     );
     return false;
   }
-  const body = readText(cands[0]);
+  const body = readUtf8Text(cands[0]);
   if (body === null) {
     console.log(`[harness] skill add - cannot read ${cands[0]}`);
     return false;
@@ -3366,7 +3366,7 @@ async function cmdSkillUpdate(name: string): Promise<boolean> {
       // no skills/ dir is fine
     }
     for (const c of cands) {
-      const candidate = readText(c);
+      const candidate = readUtf8Text(c);
       if (candidate === null) continue;
       const fm = parseFrontmatter(candidate);
       if (fm && sanitizeSkillName(fm.name) === name) {
