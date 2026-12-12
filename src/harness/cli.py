@@ -2529,11 +2529,14 @@ def add_from_url(url):
 
 def cmd_skill_add(args):
     if args and args[0] == "--path":
-        if len(args) < 2:
+        if len(args) != 2 or not args[1].strip():
             print("[harness] skill add - usage: skill add --path <dir>")
             return False
         return add_from_dir(args[1])
-    spec = (args[0] if args else "").strip()
+    if len(args) != 1 or not args[0].strip():
+        print("[harness] skill add - give one source (owner/repo[@ref], URL, or --path <dir>)")
+        return False
+    spec = args[0].strip()
     if re.match(r"https?://", spec):
         return add_from_url(spec)
     if spec.startswith((".", "/", "~")) or os.path.exists(spec):

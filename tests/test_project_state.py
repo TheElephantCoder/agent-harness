@@ -453,3 +453,21 @@ def test_local_skill_rejects_invalid_source_bytes(harness, tmp_path):
     harness("skill", "update", "routes")
     assert installed.read_bytes() == skill.read_bytes()
     harness("skill", "verify", "routes")
+
+
+def test_skill_add_requires_one_explicit_source(harness, tmp_path):
+    source = Path(make_skill(tmp_path))
+    (source / "SKILL.md").rename(tmp_path / "SKILL.md")
+    for args in [(), ("",), ("   ",), ("--path",), ("--path", ""),
+                 ("--path", "   "), (".", "extra"), ("--path", ".", "extra")]:
+        assert "skill add" in harness("skill", "add", *args, status=1)
+        assert not (tmp_path / ".harness").exists()
+
+    harness("skill", "add", ".")
+    harness("skill", "verify", "routes")
+
+
+def test_skill_add_accepts_a_path_with_spaces(harness, tmp_path):
+    source = Path(make_skill(tmp_path)).rename(tmp_path / "route checks")
+    harness("skill", "add", "--path", str(source))
+    harness("skill", "verify", "routes")

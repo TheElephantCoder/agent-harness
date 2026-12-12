@@ -3031,13 +3031,17 @@ async function addFromUrl(url) {
 }
 async function cmdSkillAdd(args) {
     if (args[0] === "--path") {
-        if (!args[1]) {
+        if (args.length !== 2 || !args[1].trim()) {
             console.log("[harness] skill add - usage: skill add --path <dir>");
             return false;
         }
         return addFromDir(args[1]);
     }
-    const spec = (args[0] ?? "").trim();
+    if (args.length !== 1 || !args[0].trim()) {
+        console.log("[harness] skill add - give one source (owner/repo[@ref], URL, or --path <dir>)");
+        return false;
+    }
+    const spec = args[0].trim();
     if (/^https?:\/\//.test(spec)) {
         return addFromUrl(spec);
     }
