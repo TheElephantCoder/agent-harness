@@ -2950,8 +2950,11 @@ def cmd_adapter_remove(name):
     print(f"[harness] ok - adapter {name} removed")
     return True
 
-def cmd_skill_remove(name):
-    name = sanitize_skill_name(name or "")
+def cmd_skill_remove(name="", *extra):
+    if extra or not name or name.lstrip().startswith("-"):
+        print("[harness] skill remove - expected one skill name and no options")
+        return False
+    name = sanitize_skill_name(name)
     if not name:
         print("[harness] skill remove - give an added skill name")
         return False
@@ -3136,7 +3139,7 @@ def main():
             sys.exit(1)
         return
     if args.cmd == "skill" and args.args[:1] == ["remove"]:
-        if not cmd_skill_remove(args.args[1] if len(args.args) > 1 else ""):
+        if not cmd_skill_remove(*args.args[1:]):
             sys.exit(1)
         return
     if args.cmd == "skill" and args.args[:1] == ["verify"]:

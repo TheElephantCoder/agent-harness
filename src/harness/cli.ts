@@ -4036,7 +4036,11 @@ async function runCommand(cmd: string, flags: string[]): Promise<boolean> {
         return cmdSkillAdd(flags.slice(1));
       }
       if (flags[0] === "remove") {
-        const name = sanitizeSkillName(flags[1] ?? "");
+        if (flags.length !== 2 || flags[1].trimStart().startsWith("-")) {
+          console.log("[harness] skill remove - expected one skill name and no options");
+          return false;
+        }
+        const name = sanitizeSkillName(flags[1]);
         if (!name) {
           console.log("[harness] skill remove - give an added skill name");
           return false;

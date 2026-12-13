@@ -471,3 +471,29 @@ def test_skill_add_accepts_a_path_with_spaces(harness, tmp_path):
     source = Path(make_skill(tmp_path)).rename(tmp_path / "route checks")
     harness("skill", "add", "--path", str(source))
     harness("skill", "verify", "routes")
+
+
+def test_skill_remove_rejects_options_and_extra_names(harness, tmp_path):
+    source = Path(make_skill(tmp_path))
+    skill = source / "SKILL.md"
+    skill.write_text(skill.read_text().replace("name: routes", "name: dry-run"))
+    harness("skill", "add", "--path", str(source))
+    installed = tmp_path / ".harness/skills/dry-run/SKILL.md"
+    manifest = tmp_path / ".harness/config.json"
+    saved = manifest.read_bytes()
+
+    for args in [
+        ("dry-run", "--dry-run"),
+        ("dry-run", "other"),
+        ("--dry-run",),
+        ("-dry-run",),
+        ("--dry-run", "dry-run"),
+        (),
+    ]:
+        assert "skill remove" in harness("skill", "remove", *args, status=1)
+        assert installed.read_bytes() == skill.read_bytes()
+        assert manifest.read_bytes() == saved
+
+    harness("skill", "remove", "dry-run")
+    assert not installed.exists()
+    assert json.loads(manifest.read_text())["addedSkills"] == []
