@@ -2608,7 +2608,7 @@ function cmdDoctor(flags: string[]): boolean {
           `[harness] ok - project: ${files.length}/${files.length} init files present, hashes match`,
         );
       }
-      const { added } = readAddedSkills(process.cwd());
+      const added = skillPins(manifest);
       const addedBad: string[] = [];
       for (const a of added) {
         const reason = verifyAddedSkill(process.cwd(), a);
@@ -3121,13 +3121,7 @@ function finishSkillAdd(body: string, repoLabel: string, ref: string): boolean {
         state = JSON.parse(fs.readFileSync(manifest, "utf8"));
         fs.fchmodSync(fd, fs.statSync(manifest).mode & 0o777);
       }
-      if (!state || typeof state !== "object" || Array.isArray(state)) {
-        throw new Error("invalid manifest");
-      }
-      const pins = state.addedSkills === undefined ? [] : state.addedSkills;
-      if (!Array.isArray(pins) || !pins.every((pin) => pin && typeof pin.name === "string")) {
-        throw new Error("invalid skill pins");
-      }
+      const pins = skillPins(state);
       state.addedSkills = [
         ...pins.filter((pin) => pin.name !== name),
         { name, repo: repoLabel, ref, sha256: sha256(body), ts: new Date().toISOString() },
@@ -3297,6 +3291,19 @@ interface AddedSkill {
   sha256: string;
   repo?: string;
   ref?: string;
+  ts?: string;
+}
+
+function skillPins(manifest: unknown): AddedSkill[] {
+  if (!manifest || typeof manifest !== "object" || Array.isArray(manifest)) {
+    throw new Error("invalid manifest");
+  }
+  if (!("addedSkills" in manifest)) return [];
+  const pins = manifest.addedSkills;
+  if (!Array.isArray(pins) || !pins.every((pin) => pin && typeof pin.name === "string")) {
+    throw new Error("invalid skill pins");
+  }
+  return pins;
 }
 
 function readAddedSkills(cwd: string): {
@@ -3306,8 +3313,7 @@ function readAddedSkills(cwd: string): {
   const manText = readText(path.join(cwd, ".harness", "config.json"));
   if (manText === null) return { added: [], corrupt: false };
   try {
-    const v = JSON.parse(manText).addedSkills ?? [];
-    return { added: Array.isArray(v) ? v : [], corrupt: false };
+    return { added: skillPins(JSON.parse(manText)), corrupt: false };
   } catch {
     return { added: [], corrupt: true };
   }
@@ -3331,10 +3337,7 @@ function removeAddedSkill(name: string): boolean {
       const text = readUtf8Text(manifest);
       if (text === null) throw new Error("unreadable manifest");
       const state = JSON.parse(text);
-      const pins = state.addedSkills === undefined ? [] : state.addedSkills;
-      if (!Array.isArray(pins) || !pins.every((pin) => pin && typeof pin.name === "string")) {
-        throw new Error("invalid skill pins");
-      }
+      const pins = skillPins(state);
       state.addedSkills = pins.filter((pin) => pin.name !== name);
       if (state.addedSkills.length === pins.length) {
         console.log(`[harness] skill remove - no added skill named "${name}"`);
@@ -3486,7 +3489,7 @@ async function cmdSkillUpdate(name: string): Promise<boolean> {
     const manText = readText(manFile);
     if (manText === null) throw new Error("missing");
     const man = JSON.parse(manText);
-    const pin = man.addedSkills?.find((item: AddedSkill) => item.name === name);
+    const pin = skillPins(man).find((item) => item.name === name);
     if (!pin || pin.repo !== entry.repo || pin.ref !== entry.ref) throw new Error("source changed");
     pin.sha256 = digest;
     pin.ts = new Date().toISOString();

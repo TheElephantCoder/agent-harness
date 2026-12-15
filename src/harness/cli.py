@@ -1055,7 +1055,7 @@ def cmd_doctor(args=None):
                 fail(f"[harness] FAIL - project files modified: {', '.join(modified)} (delete + migrate to restore, or keep your edit)")
             if not missing and not modified:
                 print(f"[harness] ok - project: {len(files)}/{len(files)} init files present, hashes match")
-            added, _corrupt = read_added_skills(os.getcwd())
+            added = skill_pins(manifest)
             added_bad = [r for r in (verify_added_skill(os.getcwd(), a) for a in added) if r]
             if added_bad:
                 fail(f"[harness] FAIL - added skills: {', '.join(added_bad)}")
@@ -2160,21 +2160,26 @@ def slugify(s):
     slug = re.sub(r"[^a-z0-9]+", "-", s.lower()).strip("-")[:40]
     return slug or "note"
 
+def skill_pins(manifest):
+    if not isinstance(manifest, dict):
+        raise ValueError("invalid manifest")
+    pins = manifest.get("addedSkills", [])
+    if not isinstance(pins, list) or not all(
+        isinstance(pin, dict) and isinstance(pin.get("name"), str) for pin in pins
+    ):
+        raise ValueError("invalid skill pins")
+    return pins
+
+
 def read_added_skills(cwd):
     man_text = read_text(os.path.join(cwd, ".harness", "config.json"))
     if man_text is None:
         return [], False
     try:
-        added = json.loads(man_text).get("addedSkills", [])
+        return skill_pins(json.loads(man_text)), False
     except ValueError:
         return [], True
-    except AttributeError:
-        return [], True
-    # shape check: string entries pass isinstance-bool, then crash the
-    # callers' a.get(...) - treat any non-dict entry as a corrupt manifest.
-    if isinstance(added, list) and all(isinstance(a, dict) for a in added):
-        return added, False
-    return [], True
+
 
 def installed_skill_digest(path):
     try:
@@ -2445,11 +2450,7 @@ def finish_skill_add(body, repo_label, ref):
                 with open(manifest, encoding="utf-8") as existing:
                     state = json.load(existing)
                 os.chmod(lock, stat.S_IMODE(os.stat(manifest).st_mode))
-            if not isinstance(state, dict):
-                raise ValueError("invalid manifest")
-            pins = state.get("addedSkills", [])
-            if not isinstance(pins, list) or not all(isinstance(pin, dict) and isinstance(pin.get("name"), str) for pin in pins):
-                raise ValueError("invalid skill pins")
+            pins = skill_pins(state)
             state["addedSkills"] = [pin for pin in pins if pin["name"] != name]
             state["addedSkills"].append({"name": name, "repo": repo_label, "ref": ref,
                                          "sha256": sha256(body),
@@ -2703,9 +2704,7 @@ def cmd_skill_update(name):
         if man_text is None:
             raise ValueError("missing")
         man = json.loads(man_text)
-        if not isinstance(man, dict):
-            raise ValueError("shape")
-        pin = next((item for item in man.get("addedSkills", []) if isinstance(item, dict) and item.get("name") == name), None)
+        pin = next((item for item in skill_pins(man) if item["name"] == name), None)
         if not pin or pin.get("repo") != entry.get("repo") or pin.get("ref") != entry.get("ref"):
             raise ValueError("source changed")
         pin.update(sha256=digest, ts=time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime()))
@@ -2972,11 +2971,7 @@ def cmd_skill_remove(name="", *extra):
         with stream:
             with open(manifest, encoding="utf-8") as existing:
                 state = json.load(existing)
-            if not isinstance(state, dict):
-                raise ValueError("invalid manifest")
-            pins = state.get("addedSkills", [])
-            if not isinstance(pins, list) or not all(isinstance(pin, dict) and isinstance(pin.get("name"), str) for pin in pins):
-                raise ValueError("invalid skill pins")
+            pins = skill_pins(state)
             state["addedSkills"] = [pin for pin in pins if pin["name"] != name]
             if len(state["addedSkills"]) == len(pins):
                 print(f'[harness] skill remove - no added skill named "{name}"')

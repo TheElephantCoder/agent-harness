@@ -567,3 +567,41 @@ def test_skill_remove_refuses_linked_directory_and_can_clear_missing_file(harnes
     folder.unlink()
     harness("skill", "remove", "routes")
     assert json.loads(manifest.read_text())["addedSkills"] == []
+
+
+def test_doctor_rejects_malformed_skill_registrations(harness, tmp_path):
+    manifest = tmp_path / ".harness/config.json"
+    manifest.parent.mkdir()
+    for pins in ({}, None, [None], [{"name": 42}]):
+        manifest.write_text(json.dumps({"files": [], "addedSkills": pins}))
+        report = json.loads(harness("doctor", "--strict", "--json", status=1))
+        assert not report["ok"]
+        assert any("config.json corrupt" in error for error in report["failures"])
+        assert "config.json corrupt" in harness("skill", "verify", status=1)
+
+    manifest.write_text('{"files": []}')
+    assert json.loads(harness("doctor", "--strict", "--json"))["ok"]
+    assert "no added skills" in harness("skill", "verify")
+
+
+def test_skill_update_checks_all_registrations_before_writing(harness, tmp_path):
+    source = Path(make_skill(tmp_path)) / "SKILL.md"
+    harness("skill", "add", "--path", str(source.parent))
+    installed = tmp_path / ".harness/skills/routes/SKILL.md"
+    original = installed.read_bytes()
+    source.write_bytes(original + b"Check redirects.\n")
+    manifest = tmp_path / ".harness/config.json"
+    saved = manifest.read_bytes()
+    state = json.loads(saved)
+    state["addedSkills"].append({"name": 42})
+    malformed = json.dumps(state).encode()
+    manifest.write_bytes(malformed)
+
+    assert "config.json corrupt" in harness("skill", "update", "routes", status=1)
+    assert installed.read_bytes() == original
+    assert manifest.read_bytes() == malformed
+
+    manifest.write_bytes(saved)
+    harness("skill", "update", "routes")
+    assert installed.read_bytes() == source.read_bytes()
+    harness("skill", "verify", "routes")
