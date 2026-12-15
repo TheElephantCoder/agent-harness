@@ -3086,6 +3086,66 @@ function readAddedSkills(cwd) {
         return { added: [], corrupt: true };
     }
 }
+function removeAddedSkill(name) {
+    const root = path.join(process.cwd(), ".harness");
+    const manifest = path.join(root, "config.json");
+    const dir = path.join(root, "skills", name);
+    const lock = manifest + ".skill-add.lock";
+    let fd;
+    try {
+        fd = fs.openSync(lock, "wx");
+    }
+    catch {
+        console.log("[harness] skill remove - could not reserve the manifest for writing");
+        return false;
+    }
+    let published = false;
+    try {
+        try {
+            const text = readUtf8Text(manifest);
+            if (text === null)
+                throw new Error("unreadable manifest");
+            const state = JSON.parse(text);
+            const pins = state.addedSkills === undefined ? [] : state.addedSkills;
+            if (!Array.isArray(pins) || !pins.every((pin) => pin && typeof pin.name === "string")) {
+                throw new Error("invalid skill pins");
+            }
+            state.addedSkills = pins.filter((pin) => pin.name !== name);
+            if (state.addedSkills.length === pins.length) {
+                console.log(`[harness] skill remove - no added skill named "${name}"`);
+                return false;
+            }
+            fs.fchmodSync(fd, fs.statSync(manifest).mode & 0o777);
+            fs.writeFileSync(fd, JSON.stringify(state, null, 2));
+        }
+        finally {
+            fs.closeSync(fd);
+        }
+        // Only SKILL.md belongs to the installation. The directory may predate it.
+        if (fs.lstatSync(dir, { throwIfNoEntry: false })?.isSymbolicLink()) {
+            throw new Error("linked skill directory");
+        }
+        fs.rmSync(path.join(dir, "SKILL.md"), { force: true });
+        fs.renameSync(lock, manifest);
+        published = true;
+        try {
+            fs.rmdirSync(dir);
+        }
+        catch {
+            // Leave nonempty directories alone.
+        }
+    }
+    catch {
+        console.log(`[harness] skill remove - could not remove ${name}; check .harness/config.json`);
+        return false;
+    }
+    finally {
+        if (!published)
+            fs.rmSync(lock, { force: true });
+    }
+    console.log(`[harness] ok - skill ${name} removed`);
+    return true;
+}
 function installedSkillDigest(file) {
     try {
         return sha256(fs.readFileSync(file));
@@ -3751,33 +3811,7 @@ async function runCommand(cmd, flags) {
                     console.log("[harness] skill remove - give an added skill name");
                     return false;
                 }
-                const dir = path.join(process.cwd(), ".harness", "skills", name);
-                if (!fs.existsSync(dir)) {
-                    console.log(`[harness] skill remove - no added skill named "${flags[1]}" (built-ins live in the install, not here)`);
-                    return false;
-                }
-                try {
-                    fs.rmSync(dir, { recursive: true, force: true });
-                }
-                catch {
-                    console.log(`[harness] skill remove - could not remove ${name}`);
-                    return false;
-                }
-                const manFile = path.join(process.cwd(), ".harness", "config.json");
-                const manText = readText(manFile);
-                if (manText !== null) {
-                    try {
-                        const man = JSON.parse(manText);
-                        man.addedSkills = (man.addedSkills ?? []).filter((a) => a.name !== name);
-                        fs.writeFileSync(manFile, JSON.stringify(man, null, 2));
-                    }
-                    catch {
-                        console.log("[harness] skill remove - manifest left stale, edit it by hand");
-                        return false;
-                    }
-                }
-                console.log(`[harness] ok - skill ${name} removed`);
-                return true;
+                return removeAddedSkill(name);
             }
             if (flags[0] === "verify") {
                 const { added, corrupt } = readAddedSkills(process.cwd());

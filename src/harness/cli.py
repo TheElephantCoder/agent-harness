@@ -2958,26 +2958,50 @@ def cmd_skill_remove(name="", *extra):
     if not name:
         print("[harness] skill remove - give an added skill name")
         return False
-    d = os.path.join(os.getcwd(), ".harness", "skills", name)
-    if not os.path.isdir(d):
-        print(f"[harness] skill remove - no added skill named \"{name}\" (built-ins live in the install, not here)")
-        return False
+    root = os.path.join(os.getcwd(), ".harness")
+    manifest = os.path.join(root, "config.json")
+    directory = os.path.join(root, "skills", name)
+    lock = manifest + ".skill-add.lock"
     try:
-        shutil.rmtree(d)
+        stream = open(lock, "x", encoding="utf-8")
     except OSError:
-        print(f"[harness] skill remove - could not remove {name}")
+        print("[harness] skill remove - could not reserve the manifest for writing")
         return False
-    man_file = os.path.join(os.getcwd(), ".harness", "config.json")
-    man_text = read_text(man_file)
-    if man_text is not None:
+    published = False
+    try:
+        with stream:
+            with open(manifest, encoding="utf-8") as existing:
+                state = json.load(existing)
+            if not isinstance(state, dict):
+                raise ValueError("invalid manifest")
+            pins = state.get("addedSkills", [])
+            if not isinstance(pins, list) or not all(isinstance(pin, dict) and isinstance(pin.get("name"), str) for pin in pins):
+                raise ValueError("invalid skill pins")
+            state["addedSkills"] = [pin for pin in pins if pin["name"] != name]
+            if len(state["addedSkills"]) == len(pins):
+                print(f'[harness] skill remove - no added skill named "{name}"')
+                return False
+            os.chmod(lock, stat.S_IMODE(os.stat(manifest).st_mode))
+            json.dump(state, stream, indent=2)
+        # Only SKILL.md belongs to the installation. The directory may predate it.
+        if os.path.islink(directory):
+            raise OSError("linked skill directory")
         try:
-            man = json.loads(man_text)
-            man["addedSkills"] = [a for a in man.get("addedSkills", []) if isinstance(a, dict) and a.get("name") != name]
-            with open(man_file, "w", encoding="utf-8") as f:
-                json.dump(man, f, indent=2)
-        except (ValueError, TypeError, OSError):
-            print("[harness] skill remove - manifest left stale, edit it by hand")
-            return False
+            os.unlink(os.path.join(directory, "SKILL.md"))
+        except FileNotFoundError:
+            pass
+        os.replace(lock, manifest)
+        published = True
+        try:
+            os.rmdir(directory)
+        except OSError:
+            pass  # Leave nonempty directories alone.
+    except (ValueError, OSError):
+        print(f"[harness] skill remove - could not remove {name}; check .harness/config.json")
+        return False
+    finally:
+        if not published:
+            os.unlink(lock)
     print(f"[harness] ok - skill {name} removed")
     return True
 

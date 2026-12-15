@@ -497,3 +497,73 @@ def test_skill_remove_rejects_options_and_extra_names(harness, tmp_path):
     harness("skill", "remove", "dry-run")
     assert not installed.exists()
     assert json.loads(manifest.read_text())["addedSkills"] == []
+
+
+def test_skill_remove_preserves_neighboring_files(harness, tmp_path):
+    folder = tmp_path / ".harness/skills/routes"
+    folder.mkdir(parents=True)
+    notes = folder / "notes.txt"
+    notes.write_text("Local notes")
+    harness("skill", "add", "--path", make_skill(tmp_path))
+    harness("skill", "remove", "routes")
+    assert notes.read_text() == "Local notes"
+    assert not (folder / "SKILL.md").exists()
+    manifest = tmp_path / ".harness/config.json"
+    assert json.loads(manifest.read_text())["addedSkills"] == []
+
+
+def test_skill_remove_requires_registration(harness, tmp_path):
+    local = tmp_path / ".harness/skills/notes/SKILL.md"
+    local.parent.mkdir(parents=True)
+    local.write_text("Manually maintained")
+    harness("skill", "remove", "notes", status=1)
+    assert local.read_text() == "Manually maintained"
+    manifest = tmp_path / ".harness/config.json"
+    assert not manifest.exists()
+
+    harness("skill", "add", "--path", make_skill(tmp_path))
+    saved = manifest.read_bytes()
+    harness("skill", "remove", "notes", status=1)
+    assert manifest.read_bytes() == saved
+    assert local.read_text() == "Manually maintained"
+    harness("skill", "verify", "routes")
+
+
+def test_skill_remove_waits_for_a_valid_manifest(harness, tmp_path):
+    harness("skill", "add", "--path", make_skill(tmp_path))
+    installed = tmp_path / ".harness/skills/routes/SKILL.md"
+    original = installed.read_bytes()
+    manifest = tmp_path / ".harness/config.json"
+    saved = manifest.read_bytes()
+    for invalid in [b"{", b'{"addedSkills":[null,{"name":"routes"}]}']:
+        manifest.write_bytes(invalid)
+        harness("skill", "remove", "routes", status=1)
+        assert installed.read_bytes() == original
+        assert manifest.read_bytes() == invalid
+
+    manifest.write_bytes(saved)
+    lock = tmp_path / ".harness/config.json.skill-add.lock"
+    lock.write_text("pending add")
+    harness("skill", "remove", "routes", status=1)
+    assert lock.read_text() == "pending add"
+    assert installed.read_bytes() == original
+    assert manifest.read_bytes() == saved
+    lock.unlink()
+    harness("skill", "remove", "routes")
+    assert not installed.parent.exists()
+
+
+def test_skill_remove_refuses_linked_directory_and_can_clear_missing_file(harness, tmp_path):
+    source = Path(make_skill(tmp_path))
+    harness("skill", "add", "--path", str(source))
+    folder = tmp_path / ".harness/skills/routes"
+    manifest = tmp_path / ".harness/config.json"
+    saved = manifest.read_bytes()
+    folder.rename(tmp_path / "moved")
+    folder.symlink_to(source, target_is_directory=True)
+    harness("skill", "remove", "routes", status=1)
+    assert (source / "SKILL.md").is_file()
+    assert manifest.read_bytes() == saved
+    folder.unlink()
+    harness("skill", "remove", "routes")
+    assert json.loads(manifest.read_text())["addedSkills"] == []
