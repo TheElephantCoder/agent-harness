@@ -3240,37 +3240,55 @@ async function cmdSkillUpdate(name) {
         return false;
     }
     const file = path.join(cwd, ".harness", "skills", name, "SKILL.md");
-    const currentDigest = installedSkillDigest(file);
     const digest = sha256(body);
-    if (currentDigest === digest && entry.sha256 === digest) {
+    if (entry.sha256 === digest && installedSkillDigest(file) === digest) {
         console.log(`[harness] ok - skill ${name} already up to date`);
         return true;
     }
-    if (currentDigest !== digest) {
-        try {
-            writeProjectFile(file, body, currentDigest !== null);
-        }
-        catch {
-            console.log(`[harness] skill update - could not write ${file}`);
-            return false;
-        }
-    }
-    const manFile = path.join(cwd, ".harness", "config.json");
+    // Fetch outside the lock, then recheck the registration before either write.
+    const manifest = path.join(cwd, ".harness", "config.json");
+    const lock = manifest + ".skill-add.lock";
+    let fd;
     try {
-        const manText = readText(manFile);
-        if (manText === null)
-            throw new Error("missing");
-        const man = JSON.parse(manText);
-        const pin = skillPins(man).find((item) => item.name === name);
-        if (!pin || pin.repo !== entry.repo || pin.ref !== entry.ref)
-            throw new Error("source changed");
-        pin.sha256 = digest;
-        pin.ts = new Date().toISOString();
-        writeProjectFile(manFile, JSON.stringify(man, null, 2), true);
+        fd = fs.openSync(lock, "wx");
     }
     catch {
-        console.log("[harness] skill update - could not update the manifest pin; retry skill update");
+        console.log("[harness] skill update - could not reserve the manifest for writing");
         return false;
+    }
+    let published = false;
+    try {
+        try {
+            const text = readUtf8Text(manifest);
+            if (text === null)
+                throw new Error("unreadable manifest");
+            const state = JSON.parse(text);
+            const pin = skillPins(state).find((item) => item.name === name);
+            if (!pin || pin.repo !== entry.repo || pin.ref !== entry.ref || pin.sha256 !== entry.sha256) {
+                throw new Error("registration changed");
+            }
+            pin.sha256 = digest;
+            pin.ts = new Date().toISOString();
+            fs.fchmodSync(fd, fs.statSync(manifest).mode & 0o777);
+            fs.writeFileSync(fd, JSON.stringify(state, null, 2));
+        }
+        finally {
+            fs.closeSync(fd);
+        }
+        const currentDigest = installedSkillDigest(file);
+        if (currentDigest !== digest) {
+            writeProjectFile(file, body, currentDigest !== null);
+        }
+        fs.renameSync(lock, manifest);
+        published = true;
+    }
+    catch {
+        console.log(`[harness] skill update - could not update ${name}; retry skill update`);
+        return false;
+    }
+    finally {
+        if (!published)
+            fs.rmSync(lock, { force: true });
     }
     console.log(`[harness] ok - skill ${name} updated`);
     return true;

@@ -2687,31 +2687,40 @@ def cmd_skill_update(name):
         print(f"[harness] skill update - fetched body fails validation (name must stay {name})")
         return False
     dest = os.path.join(cwd, ".harness", "skills", name, "SKILL.md")
-    current_digest = installed_skill_digest(dest)
     digest = sha256(body)
-    if current_digest == digest and entry.get("sha256") == digest:
+    if entry.get("sha256") == digest and installed_skill_digest(dest) == digest:
         print(f"[harness] ok - skill {name} already up to date")
         return True
-    if current_digest != digest:
-        try:
-            write_project_file(dest, body, current_digest is not None, newline="")
-        except OSError:
-            print(f"[harness] skill update - could not write {dest}")
-            return False
-    man_file = os.path.join(cwd, ".harness", "config.json")
+    # Fetch outside the lock, then recheck the registration before either write.
+    manifest = os.path.join(cwd, ".harness", "config.json")
+    lock = manifest + ".skill-add.lock"
     try:
-        man_text = read_text(man_file)
-        if man_text is None:
-            raise ValueError("missing")
-        man = json.loads(man_text)
-        pin = next((item for item in skill_pins(man) if item["name"] == name), None)
-        if not pin or pin.get("repo") != entry.get("repo") or pin.get("ref") != entry.get("ref"):
-            raise ValueError("source changed")
-        pin.update(sha256=digest, ts=time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime()))
-        write_project_file(man_file, json.dumps(man, indent=2), True)
-    except (ValueError, TypeError, OSError):
-        print("[harness] skill update - could not update the manifest pin; retry skill update")
+        stream = open(lock, "x", encoding="utf-8")
+    except OSError:
+        print("[harness] skill update - could not reserve the manifest for writing")
         return False
+    published = False
+    try:
+        with stream:
+            with open(manifest, encoding="utf-8") as existing:
+                state = json.load(existing)
+            pin = next((item for item in skill_pins(state) if item["name"] == name), None)
+            if not pin or any(pin.get(key) != entry.get(key) for key in ("repo", "ref", "sha256")):
+                raise ValueError("registration changed")
+            pin.update(sha256=digest, ts=time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime()))
+            os.chmod(lock, stat.S_IMODE(os.stat(manifest).st_mode))
+            json.dump(state, stream, indent=2)
+        current_digest = installed_skill_digest(dest)
+        if current_digest != digest:
+            write_project_file(dest, body, current_digest is not None, newline="")
+        os.replace(lock, manifest)
+        published = True
+    except (ValueError, TypeError, OSError):
+        print(f"[harness] skill update - could not update {name}; retry skill update")
+        return False
+    finally:
+        if not published:
+            os.unlink(lock)
     print(f"[harness] ok - skill {name} updated")
     return True
 

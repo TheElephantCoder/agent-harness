@@ -605,3 +605,46 @@ def test_skill_update_checks_all_registrations_before_writing(harness, tmp_path)
     harness("skill", "update", "routes")
     assert installed.read_bytes() == source.read_bytes()
     harness("skill", "verify", "routes")
+
+
+def test_skill_update_respects_pending_manifest_write(harness, tmp_path):
+    source = Path(make_skill(tmp_path)) / "SKILL.md"
+    harness("skill", "add", "--path", str(source.parent))
+    installed = tmp_path / ".harness/skills/routes/SKILL.md"
+    original = installed.read_bytes()
+    source.write_bytes(original + b"Check redirects.\n")
+    manifest = tmp_path / ".harness/config.json"
+    saved = manifest.read_bytes()
+    lock = tmp_path / ".harness/config.json.skill-add.lock"
+    pending = json.loads(saved)
+    pending["disabledByPerf"] = ["post-edit--check.sh"]
+    staged = json.dumps(pending).encode()
+    lock.write_bytes(staged)
+
+    assert "reserve the manifest" in harness("skill", "update", "routes", status=1)
+    assert lock.read_bytes() == staged
+    assert manifest.read_bytes() == saved
+    assert installed.read_bytes() == original
+
+    lock.replace(manifest)
+    harness("skill", "update", "routes")
+    assert installed.read_bytes() == source.read_bytes()
+    assert json.loads(manifest.read_bytes())["disabledByPerf"] == pending["disabledByPerf"]
+    assert not lock.exists()
+    harness("skill", "verify", "routes")
+
+
+def test_skill_update_releases_lock_after_write_failure(harness, tmp_path):
+    source = Path(make_skill(tmp_path)) / "SKILL.md"
+    harness("skill", "add", "--path", str(source.parent))
+    installed = tmp_path / ".harness/skills/routes/SKILL.md"
+    manifest = tmp_path / ".harness/config.json"
+    saved = manifest.read_bytes()
+    installed.unlink()
+    installed.mkdir()
+    harness("skill", "update", "routes", status=1)
+    assert manifest.read_bytes() == saved
+    assert not (tmp_path / ".harness/config.json.skill-add.lock").exists()
+    installed.rmdir()
+    harness("skill", "update", "routes")
+    harness("skill", "verify", "routes")
