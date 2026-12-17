@@ -1037,23 +1037,28 @@ def cmd_doctor(args=None):
             if isinstance(manifest.get("pendingInit"), list):
                 fail("[harness] FAIL - project installation incomplete; rerun harness init")
             files = manifest.get("files", [])
-            rel_of = lambda f: f if isinstance(f, str) else f.get("path", "")
-            missing = [rel_of(f) for f in files if not os.path.exists(os.path.join(os.getcwd(), rel_of(f)))]
+            if not isinstance(files, list):
+                raise ValueError("invalid project file list")
+            unavailable = []
             modified = []
             for f in files:
+                rel = f if isinstance(f, str) else f["path"]
+                abs_path = os.path.join(os.getcwd(), rel)
+                if not os.path.isfile(abs_path):
+                    unavailable.append(rel)
+                    continue
                 if isinstance(f, str):
                     continue
-                abs_path = os.path.join(os.getcwd(), f.get("path", ""))
-                if not os.path.exists(abs_path):
-                    continue
-                text = read_text(abs_path)
-                if text is not None and sha256(text) != f.get("sha"):
-                    modified.append(f.get("path", ""))
-            if missing:
-                fail(f"[harness] FAIL - project init files missing: {', '.join(missing)}")
+                text = read_utf8_text(abs_path)
+                if text is None:
+                    unavailable.append(rel)
+                elif sha256(text) != f.get("sha"):
+                    modified.append(rel)
+            if unavailable:
+                fail(f"[harness] FAIL - project init files missing or unreadable: {', '.join(unavailable)}")
             if modified:
                 fail(f"[harness] FAIL - project files modified: {', '.join(modified)} (delete + migrate to restore, or keep your edit)")
-            if not missing and not modified:
+            if not unavailable and not modified:
                 print(f"[harness] ok - project: {len(files)}/{len(files)} init files present, hashes match")
             added = skill_pins(manifest)
             added_bad = [r for r in (verify_added_skill(os.getcwd(), a) for a in added) if r]
@@ -1061,12 +1066,16 @@ def cmd_doctor(args=None):
                 fail(f"[harness] FAIL - added skills: {', '.join(added_bad)}")
             elif added:
                 print(f"[harness] ok - added skills: {len(added)} verified")
-        except (ValueError, AttributeError):
+        except (ValueError, AttributeError, KeyError, TypeError):
             fail("[harness] FAIL - project: .harness/config.json corrupt")
     else:
         print("[harness] info - project not initialized here (run harness init)")
-    mem = read_text(os.path.join(os.getcwd(), "MEMORY.md"))
-    ag = read_text(os.path.join(os.getcwd(), "AGENTS.md"))
+
+    def read_context(file):
+        return read_utf8_text(file) if os.path.isfile(file) else None
+
+    mem = read_context(os.path.join(os.getcwd(), "MEMORY.md"))
+    ag = read_context(os.path.join(os.getcwd(), "AGENTS.md"))
     if mem is not None or ag is not None:
         print(f"[harness] info - project context ~{fmt_tok(est_tokens((mem or '') + (ag or '')))} tokens (AGENTS.md + MEMORY.md)")
     if mem is not None:

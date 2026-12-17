@@ -648,3 +648,49 @@ def test_skill_update_releases_lock_after_write_failure(harness, tmp_path):
     installed.rmdir()
     harness("skill", "update", "routes")
     harness("skill", "verify", "routes")
+
+
+def test_doctor_requires_files_for_hashed_and_legacy_entries(harness, tmp_path):
+    harness("init")
+    manifest = tmp_path / ".harness/config.json"
+    state = json.loads(manifest.read_bytes())
+    state["files"].append("legacy.md")
+    manifest.write_text(json.dumps(state))
+    saved = manifest.read_bytes()
+    index = tmp_path / ".harness/MAP.md"
+    original = index.read_bytes()
+    index.unlink()
+    index.mkdir()
+    legacy = tmp_path / "legacy.md"
+    legacy.mkdir()
+
+    report = json.loads(harness("doctor", "--strict", "--json", status=1))
+    assert not report["ok"]
+    for path in (index, legacy):
+        assert any(path.name in failure for failure in report["failures"])
+        assert path.is_dir()
+    assert manifest.read_bytes() == saved
+
+    index.rmdir()
+    index.write_bytes(original)
+    legacy.rmdir()
+    legacy.write_text("No recorded checksum.\n")
+    harness("doctor", "--strict")
+
+
+@pytest.mark.skipif(not hasattr(os, "mkfifo"), reason="requires named pipes")
+def test_doctor_skips_special_files_when_estimating_context(harness, tmp_path):
+    harness("init")
+    memory = tmp_path / "MEMORY.md"
+    memory.unlink()
+    os.mkfifo(memory)
+    assert "MEMORY.md" in harness("doctor", "--strict", status=1)
+
+
+def test_doctor_rejects_a_string_in_place_of_the_file_list(harness, tmp_path):
+    manifest = tmp_path / ".harness/config.json"
+    manifest.parent.mkdir()
+    manifest.write_text('{"files": "ab"}')
+    for name in ("a", "b"):
+        (tmp_path / name).touch()
+    assert "config.json corrupt" in harness("doctor", "--strict", status=1)

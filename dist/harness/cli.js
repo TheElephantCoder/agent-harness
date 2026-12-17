@@ -2409,6 +2409,14 @@ function cmdDoctor(flags) {
     else if (adapters.some((a) => a.json && a.json.transpile)) {
         console.log("[harness] ok - adapter transpilers executable");
     }
+    const isRegularFile = (file) => {
+        try {
+            return fs.statSync(file).isFile();
+        }
+        catch {
+            return false;
+        }
+    };
     const manText = readText(path.join(process.cwd(), ".harness", "config.json"));
     if (manText !== null) {
         try {
@@ -2416,29 +2424,33 @@ function cmdDoctor(flags) {
             if (Array.isArray(manifest.pendingInit)) {
                 fail("[harness] FAIL - project installation incomplete; rerun harness init");
             }
-            const files = manifest.files ?? [];
-            const relOf = (f) => typeof f === "string" ? f : f.path;
-            const missing = files
-                .map(relOf)
-                .filter((f) => !fs.existsSync(path.join(process.cwd(), f)));
+            const { files = [] } = manifest;
+            if (!Array.isArray(files))
+                throw new Error("invalid project file list");
+            const unavailable = [];
             const modified = [];
             for (const f of files) {
+                const rel = typeof f === "string" ? f : f.path;
+                const abs = path.join(process.cwd(), rel);
+                if (!isRegularFile(abs)) {
+                    unavailable.push(rel);
+                    continue;
+                }
                 if (typeof f === "string")
                     continue;
-                const abs = path.join(process.cwd(), f.path);
-                if (!fs.existsSync(abs))
-                    continue;
-                const text = readText(abs);
-                if (text !== null && sha256(text) !== f.sha)
-                    modified.push(f.path);
+                const text = readUtf8Text(abs);
+                if (text === null)
+                    unavailable.push(rel);
+                else if (sha256(text) !== f.sha)
+                    modified.push(rel);
             }
-            if (missing.length > 0) {
-                fail(`[harness] FAIL - project init files missing: ${missing.join(", ")}`);
+            if (unavailable.length > 0) {
+                fail(`[harness] FAIL - project init files missing or unreadable: ${unavailable.join(", ")}`);
             }
             if (modified.length > 0) {
                 fail(`[harness] FAIL - project files modified: ${modified.join(", ")} (delete + migrate to restore, or keep your edit)`);
             }
-            if (missing.length === 0 && modified.length === 0) {
+            if (unavailable.length === 0 && modified.length === 0) {
                 console.log(`[harness] ok - project: ${files.length}/${files.length} init files present, hashes match`);
             }
             const added = skillPins(manifest);
@@ -2462,8 +2474,9 @@ function cmdDoctor(flags) {
     else {
         console.log("[harness] info - project not initialized here (run harness init)");
     }
-    const mem = readText(path.join(process.cwd(), "MEMORY.md"));
-    const ag = readText(path.join(process.cwd(), "AGENTS.md"));
+    const readContext = (file) => isRegularFile(file) ? readUtf8Text(file) : null;
+    const mem = readContext(path.join(process.cwd(), "MEMORY.md"));
+    const ag = readContext(path.join(process.cwd(), "AGENTS.md"));
     if (mem !== null || ag !== null) {
         const t = estTokens((mem ?? "") + (ag ?? ""));
         console.log(`[harness] info - project context ~${fmtTok(t)} tokens (AGENTS.md + MEMORY.md)`);
