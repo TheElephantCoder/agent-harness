@@ -972,7 +972,13 @@ def cmd_doctor(args=None):
     else:
         print(f"[harness] ok - skills: {len(skills)} checked, frontmatter ok")
     hooks = list_hooks(root)
-    perf_off = read_disabled_by_perf(os.getcwd())
+
+    def read_regular_text(file):
+        return read_utf8_text(file) if os.path.isfile(file) else None
+
+    man_file = os.path.join(os.getcwd(), ".harness", "config.json")
+    man = read_regular_text(man_file)
+    perf_off = read_disabled_by_perf(man)
     noexec = [h for h in hooks if not is_exec(os.path.join(root, h))]
     skipped_perf = [h for h in noexec if h in perf_off]
     repairable = [h for h in noexec if h not in perf_off]
@@ -1030,8 +1036,17 @@ def cmd_doctor(args=None):
         fail(f"[harness] FAIL - adapter transpilers: {', '.join(tpl_bad)}")
     elif any(a["json"] and a["json"].get("transpile") for a in adapters):
         print("[harness] ok - adapter transpilers executable")
-    man = read_text(os.path.join(os.getcwd(), ".harness", "config.json"))
-    if man is not None:
+
+    if man is None:
+        try:
+            os.lstat(man_file)
+        except FileNotFoundError:
+            print("[harness] info - project not initialized here (run harness init)")
+        except OSError:
+            fail("[harness] FAIL - project: .harness/config.json unreadable")
+        else:
+            fail("[harness] FAIL - project: .harness/config.json unreadable")
+    else:
         try:
             manifest = json.loads(man)
             if isinstance(manifest.get("pendingInit"), list):
@@ -1068,14 +1083,9 @@ def cmd_doctor(args=None):
                 print(f"[harness] ok - added skills: {len(added)} verified")
         except (ValueError, AttributeError, KeyError, TypeError):
             fail("[harness] FAIL - project: .harness/config.json corrupt")
-    else:
-        print("[harness] info - project not initialized here (run harness init)")
 
-    def read_context(file):
-        return read_utf8_text(file) if os.path.isfile(file) else None
-
-    mem = read_context(os.path.join(os.getcwd(), "MEMORY.md"))
-    ag = read_context(os.path.join(os.getcwd(), "AGENTS.md"))
+    mem = read_regular_text(os.path.join(os.getcwd(), "MEMORY.md"))
+    ag = read_regular_text(os.path.join(os.getcwd(), "AGENTS.md"))
     if mem is not None or ag is not None:
         print(f"[harness] info - project context ~{fmt_tok(est_tokens((mem or '') + (ag or '')))} tokens (AGENTS.md + MEMORY.md)")
     if mem is not None:
@@ -2006,9 +2016,8 @@ def write_optimizations(cwd, patch):
         return False
     return True
 
-def read_disabled_by_perf(cwd):
+def read_disabled_by_perf(text):
     try:
-        text = read_text(os.path.join(cwd, ".harness", "config.json"))
         if text is None:
             return set()
         lst = json.loads(text).get("disabledByPerf", [])

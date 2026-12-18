@@ -2333,7 +2333,18 @@ function cmdDoctor(flags) {
         console.log(`[harness] ok - skills: ${skills.length} checked, frontmatter ok`);
     }
     const hooks = listHooks(root);
-    const perfOff = readDisabledByPerf(process.cwd());
+    const isRegularFile = (file) => {
+        try {
+            return fs.statSync(file).isFile();
+        }
+        catch {
+            return false;
+        }
+    };
+    const readRegularText = (file) => isRegularFile(file) ? readUtf8Text(file) : null;
+    const manFile = path.join(process.cwd(), ".harness", "config.json");
+    const manText = readRegularText(manFile);
+    const perfOff = readDisabledByPerf(manText);
     const noexec = hooks.filter((h) => !isExec(path.join(root, h)));
     const skippedPerf = noexec.filter((h) => perfOff.has(h));
     const repairable = noexec.filter((h) => !perfOff.has(h));
@@ -2409,17 +2420,16 @@ function cmdDoctor(flags) {
     else if (adapters.some((a) => a.json && a.json.transpile)) {
         console.log("[harness] ok - adapter transpilers executable");
     }
-    const isRegularFile = (file) => {
-        try {
-            return fs.statSync(file).isFile();
+    try {
+        if (manText === null) {
+            if (fs.lstatSync(manFile, { throwIfNoEntry: false })) {
+                fail("[harness] FAIL - project: .harness/config.json unreadable");
+            }
+            else {
+                console.log("[harness] info - project not initialized here (run harness init)");
+            }
         }
-        catch {
-            return false;
-        }
-    };
-    const manText = readText(path.join(process.cwd(), ".harness", "config.json"));
-    if (manText !== null) {
-        try {
+        else {
             const manifest = JSON.parse(manText);
             if (Array.isArray(manifest.pendingInit)) {
                 fail("[harness] FAIL - project installation incomplete; rerun harness init");
@@ -2467,16 +2477,12 @@ function cmdDoctor(flags) {
                 console.log(`[harness] ok - added skills: ${added.length} verified`);
             }
         }
-        catch {
-            fail("[harness] FAIL - project: .harness/config.json corrupt");
-        }
     }
-    else {
-        console.log("[harness] info - project not initialized here (run harness init)");
+    catch {
+        fail("[harness] FAIL - project: .harness/config.json corrupt");
     }
-    const readContext = (file) => isRegularFile(file) ? readUtf8Text(file) : null;
-    const mem = readContext(path.join(process.cwd(), "MEMORY.md"));
-    const ag = readContext(path.join(process.cwd(), "AGENTS.md"));
+    const mem = readRegularText(path.join(process.cwd(), "MEMORY.md"));
+    const ag = readRegularText(path.join(process.cwd(), "AGENTS.md"));
     if (mem !== null || ag !== null) {
         const t = estTokens((mem ?? "") + (ag ?? ""));
         console.log(`[harness] info - project context ~${fmtTok(t)} tokens (AGENTS.md + MEMORY.md)`);
@@ -3662,9 +3668,8 @@ function writeOptimizations(cwd, patch) {
     }
     return true;
 }
-function readDisabledByPerf(cwd) {
+function readDisabledByPerf(text) {
     try {
-        const text = readText(path.join(cwd, ".harness", "config.json"));
         if (text === null)
             return new Set();
         const list = JSON.parse(text).disabledByPerf ?? [];

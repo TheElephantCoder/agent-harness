@@ -694,3 +694,41 @@ def test_doctor_rejects_a_string_in_place_of_the_file_list(harness, tmp_path):
     for name in ("a", "b"):
         (tmp_path / name).touch()
     assert "config.json corrupt" in harness("doctor", "--strict", status=1)
+
+
+def test_doctor_distinguishes_missing_and_unreadable_config(harness, tmp_path):
+    config = tmp_path / ".harness/config.json"
+    config.parent.mkdir()
+    assert json.loads(harness("doctor", "--strict", "--json"))["ok"]
+
+    def check_failure():
+        report = json.loads(harness("doctor", "--strict", "--json", status=1))
+        assert not report["ok"]
+        assert any(".harness/config.json" in message for message in report["failures"])
+
+    config.mkdir()
+    check_failure()
+    config.rmdir()
+    invalid = b'{"note":"\xff"}'
+    config.write_bytes(invalid)
+    check_failure()
+    assert config.read_bytes() == invalid
+
+
+@pytest.mark.skipif(os.name == "nt", reason="symlinks may require privileges")
+def test_doctor_checks_config_link_target(harness, tmp_path):
+    config = tmp_path / ".harness/config.json"
+    config.parent.mkdir()
+    config.symlink_to("project.json")
+    assert ".harness/config.json" in harness("doctor", "--strict", status=1)
+    config.with_name("project.json").write_text('{"files":[]}')
+    harness("doctor", "--strict")
+    assert config.is_symlink()
+
+
+@pytest.mark.skipif(not hasattr(os, "mkfifo"), reason="requires named pipes")
+def test_doctor_does_not_open_config_pipe(harness, tmp_path):
+    config = tmp_path / ".harness/config.json"
+    config.parent.mkdir()
+    os.mkfifo(config)
+    assert ".harness/config.json" in harness("doctor", "--strict", status=1)
