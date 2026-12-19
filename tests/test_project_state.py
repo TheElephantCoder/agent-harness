@@ -732,3 +732,49 @@ def test_doctor_does_not_open_config_pipe(harness, tmp_path):
     config.parent.mkdir()
     os.mkfifo(config)
     assert ".harness/config.json" in harness("doctor", "--strict", status=1)
+
+
+@pytest.mark.parametrize("invalid", [
+    b'[]', b'null', b'{"note":"\xff"}', b'{"optimizations":["map-index"]}',
+    b'{"optimizations":null}', b'{"optimizations":{"prune-memory":"off"}}',
+])
+def test_optimization_toggle_preserves_invalid_config(harness, tmp_path, invalid):
+    config = tmp_path / ".harness/config.json"
+    config.parent.mkdir()
+    config.write_bytes(invalid)
+    output = harness("optimizations", "disable", "map-index", status=1)
+    assert ".harness/config.json" in output
+    assert config.read_bytes() == invalid
+
+
+def test_optimization_toggle_creates_and_updates_config(harness, tmp_path):
+    config = tmp_path / ".harness/config.json"
+    harness("optimizations", "disable", "map-index")
+    state = json.loads(config.read_bytes())
+    assert state["optimizations"]["map-index"] is False
+    state["files"] = ["AGENTS.md"]
+    state["optimizations"]["fast-hooks"] = False
+    state["optimizations"]["custom-option"] = True
+    config.write_text(json.dumps(state))
+    harness("optimizations", "enable", "map-index")
+    state["optimizations"]["map-index"] = True
+    assert json.loads(config.read_bytes()) == state
+
+
+@pytest.mark.skipif(os.name == "nt", reason="symlinks may require privileges")
+def test_optimization_toggle_preserves_dangling_config_link(harness, tmp_path):
+    config = tmp_path / ".harness/config.json"
+    config.parent.mkdir()
+    config.symlink_to("missing.json")
+    assert ".harness/config.json" in harness("optimizations", "enable", "all", status=1)
+    assert config.is_symlink()
+    assert not config.with_name("missing.json").exists()
+
+
+@pytest.mark.skipif(not hasattr(os, "mkfifo"), reason="requires named pipes")
+def test_optimization_toggle_rejects_config_pipe(harness, tmp_path):
+    config = tmp_path / ".harness/config.json"
+    config.parent.mkdir()
+    os.mkfifo(config)
+    assert ".harness/config.json" in harness("optimizations", "enable", "all", status=1)
+    assert config.is_fifo()

@@ -3889,23 +3889,28 @@ function writeOptimizations(
     harness: [],
     files: [],
   };
-  const manText = readText(manFile);
-  if (manText !== null) {
-    try {
-      man = JSON.parse(manText);
-    } catch {
-      console.log("[harness] FAIL - .harness/config.json corrupt");
-      return false;
+  try {
+    if (fs.lstatSync(manFile, { throwIfNoEntry: false })) {
+      const text = fs.statSync(manFile).isFile() ? readUtf8Text(manFile) : null;
+      if (text === null) throw new Error("unreadable manifest");
+      man = JSON.parse(text);
+      if (!man || typeof man !== "object" || Array.isArray(man)) {
+        throw new Error("invalid manifest");
+      }
     }
+    const { optimizations = {} } = man;
+    if (!optimizations || typeof optimizations !== "object" || Array.isArray(optimizations)) {
+      throw new Error("invalid optimizations");
+    }
+    const merged = { ...defaultOptimizations(), ...optimizations };
+    if (OPTIMIZATIONS.some(({ name }) => typeof merged[name] !== "boolean")) {
+      throw new Error("invalid toggle");
+    }
+    man.optimizations = { ...merged, ...patch };
+  } catch {
+    console.log("[harness] FAIL - .harness/config.json corrupt or unreadable");
+    return false;
   }
-  const merged = {
-    ...defaultOptimizations(),
-    ...((man.optimizations ?? {}) as Record<string, boolean>),
-    ...patch,
-  };
-  const clean: Record<string, boolean> = {};
-  for (const o of OPTIMIZATIONS) clean[o.name] = merged[o.name] !== false;
-  man.optimizations = clean;
   try {
     fs.mkdirSync(path.dirname(manFile), { recursive: true });
     fs.writeFileSync(manFile, JSON.stringify(man, null, 2));

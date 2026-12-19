@@ -1991,22 +1991,24 @@ def read_optimizations(cwd):
 def write_optimizations(cwd, patch):
     man_file = os.path.join(cwd, ".harness", "config.json")
     man = {"version": VERSION, "harness": [], "files": []}
-    man_text = read_text(man_file)
-    if man_text is not None:
-        try:
-            man = json.loads(man_text)
+    try:
+        if os.path.lexists(man_file):
+            if not os.path.isfile(man_file):
+                raise ValueError("unreadable manifest")
+            with open(man_file, encoding="utf-8") as source:
+                man = json.load(source)
             if not isinstance(man, dict):
-                print("[harness] FAIL - .harness/config.json corrupt")
-                return False
-        except ValueError:
-            print("[harness] FAIL - .harness/config.json corrupt")
-            return False
-    merged = dict(default_optimizations())
-    prev = man.get("optimizations", {})
-    if isinstance(prev, dict):
-        merged.update(prev)
-    merged.update(patch)
-    man["optimizations"] = {o["name"]: merged.get(o["name"], True) is not False for o in OPTIMIZATIONS}
+                raise ValueError("invalid manifest")
+        saved = man.get("optimizations", {})
+        if not isinstance(saved, dict):
+            raise ValueError("invalid optimizations")
+        merged = {**default_optimizations(), **saved}
+        if any(not isinstance(merged[o["name"]], bool) for o in OPTIMIZATIONS):
+            raise ValueError("invalid toggle")
+        man["optimizations"] = {**merged, **patch}
+    except (OSError, ValueError):
+        print("[harness] FAIL - .harness/config.json corrupt or unreadable")
+        return False
     try:
         os.makedirs(os.path.dirname(man_file), exist_ok=True)
         with open(man_file, "w", encoding="utf-8") as f:
