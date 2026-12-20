@@ -3946,8 +3946,8 @@ export function slowHooks(
 
 function cmdOptimizations(args: string[]): boolean {
   const cwd = process.cwd();
-  const sub = args[0] ?? "";
-  if (sub === "" || sub === "list") {
+  const sub = args[0];
+  if (args.length === 0 || (sub === "list" && args.length === 1)) {
     const opts = readOptimizations(cwd);
     console.log("[harness] optimizations (all on by default):");
     for (const o of OPTIMIZATIONS) {
@@ -3957,11 +3957,11 @@ function cmdOptimizations(args: string[]): boolean {
     }
     return true;
   }
-  if (sub !== "enable" && sub !== "disable") {
-    console.log("[harness] optimizations - want [enable|disable] <name|all>");
+  if (args.length !== 2 || (sub !== "enable" && sub !== "disable")) {
+    console.log("[harness] optimizations - use list or (enable|disable) <name|all>");
     return false;
   }
-  const target = args[1] ?? "";
+  const target = args[1];
   const names =
     target === "all"
       ? OPTIMIZATIONS.map((o) => o.name)

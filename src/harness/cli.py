@@ -2033,17 +2033,16 @@ def slow_hooks(measurements, budget_ms):
 def cmd_optimizations(args=None):
     args = args or []
     cwd = os.getcwd()
-    sub = args[0] if args else ""
-    if sub in ("", "list"):
+    if not args or args == ["list"]:
         print("[harness] optimizations (all on by default):")
         opts = read_optimizations(cwd)
         for o in OPTIMIZATIONS:
             print(f"  {o['name']} [{o['scope']}] {'on' if opts[o['name']] else 'off'} - {o['desc']}")
         return True
-    if sub not in ("enable", "disable"):
-        print("[harness] optimizations - want [enable|disable] <name|all>")
+    if len(args) != 2 or args[0] not in ("enable", "disable"):
+        print("[harness] optimizations - use list or (enable|disable) <name|all>")
         return False
-    target = args[1] if len(args) > 1 else ""
+    sub, target = args
     names = [o["name"] for o in OPTIMIZATIONS] if target == "all" else [o["name"] for o in OPTIMIZATIONS if o["name"] == target]
     if not names:
         print(f"[harness] optimizations - unknown name \"{target}\" (try: {', '.join(o['name'] for o in OPTIMIZATIONS)})")

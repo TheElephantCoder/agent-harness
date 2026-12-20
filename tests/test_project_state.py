@@ -778,3 +778,31 @@ def test_optimization_toggle_rejects_config_pipe(harness, tmp_path):
     os.mkfifo(config)
     assert ".harness/config.json" in harness("optimizations", "enable", "all", status=1)
     assert config.is_fifo()
+
+
+def test_optimizations_rejects_extra_arguments_before_writing(harness, tmp_path):
+    config = tmp_path / ".harness/config.json"
+    harness("optimizations", "disable", "all", "--dry-run", status=1)
+    assert not config.exists()
+
+    harness("optimizations", "disable", "map-index")
+    saved = config.read_bytes()
+    for args in [
+        ("enable", "map-index", "fast-hooks"),
+        ("disable", "all", "--dry-run"),
+        ("enable", "all", "extra"),
+        ("disable",),
+        ("list", "extra"),
+    ]:
+        assert "optimizations" in harness("optimizations", *args, status=1)
+        assert config.read_bytes() == saved
+
+
+def test_optimizations_lists_and_toggles_all(harness, tmp_path):
+    config = tmp_path / ".harness/config.json"
+    assert harness("optimizations") == harness("optimizations", "list")
+    assert not config.exists()
+    for action, enabled in [("disable", False), ("enable", True)]:
+        harness("optimizations", action, "all")
+        settings = json.loads(config.read_bytes())["optimizations"]
+        assert settings and all(value is enabled for value in settings.values())
