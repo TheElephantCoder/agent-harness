@@ -3879,11 +3879,8 @@ function readOptimizations(cwd: string): Record<string, boolean> {
   return out;
 }
 
-function writeOptimizations(
-  cwd: string,
-  patch: Record<string, boolean>,
-): boolean {
-  const manFile = path.join(cwd, ".harness", "config.json");
+// Explicit settings commands must report invalid configs instead of showing defaults.
+function loadOptimizationConfig(manFile: string) {
   let man: Record<string, unknown> = {
     version: VERSION,
     harness: [],
@@ -3906,11 +3903,21 @@ function writeOptimizations(
     if (OPTIMIZATIONS.some(({ name }) => typeof merged[name] !== "boolean")) {
       throw new Error("invalid toggle");
     }
-    man.optimizations = { ...merged, ...patch };
+    return { ...man, optimizations: merged };
   } catch {
     console.log("[harness] FAIL - .harness/config.json corrupt or unreadable");
-    return false;
+    return null;
   }
+}
+
+function writeOptimizations(
+  cwd: string,
+  patch: Record<string, boolean>,
+): boolean {
+  const manFile = path.join(cwd, ".harness", "config.json");
+  const man = loadOptimizationConfig(manFile);
+  if (!man) return false;
+  Object.assign(man.optimizations, patch);
   try {
     fs.mkdirSync(path.dirname(manFile), { recursive: true });
     fs.writeFileSync(manFile, JSON.stringify(man, null, 2));
@@ -3948,7 +3955,9 @@ function cmdOptimizations(args: string[]): boolean {
   const cwd = process.cwd();
   const sub = args[0];
   if (args.length === 0 || (sub === "list" && args.length === 1)) {
-    const opts = readOptimizations(cwd);
+    const man = loadOptimizationConfig(path.join(cwd, ".harness", "config.json"));
+    if (!man) return false;
+    const opts = man.optimizations;
     console.log("[harness] optimizations (all on by default):");
     for (const o of OPTIMIZATIONS) {
       console.log(

@@ -1988,11 +1988,14 @@ def read_optimizations(cwd):
         pass
     return out
 
-def write_optimizations(cwd, patch):
-    man_file = os.path.join(cwd, ".harness", "config.json")
-    man = {"version": VERSION, "harness": [], "files": []}
+def load_optimization_config(man_file):
+    """Report invalid configs for explicit settings commands."""
     try:
-        if os.path.lexists(man_file):
+        try:
+            os.lstat(man_file)
+        except FileNotFoundError:
+            man = {"version": VERSION, "harness": [], "files": []}
+        else:
             if not os.path.isfile(man_file):
                 raise ValueError("unreadable manifest")
             with open(man_file, encoding="utf-8") as source:
@@ -2005,10 +2008,18 @@ def write_optimizations(cwd, patch):
         merged = {**default_optimizations(), **saved}
         if any(not isinstance(merged[o["name"]], bool) for o in OPTIMIZATIONS):
             raise ValueError("invalid toggle")
-        man["optimizations"] = {**merged, **patch}
+        man["optimizations"] = merged
+        return man
     except (OSError, ValueError):
         print("[harness] FAIL - .harness/config.json corrupt or unreadable")
+        return None
+
+def write_optimizations(cwd, patch):
+    man_file = os.path.join(cwd, ".harness", "config.json")
+    man = load_optimization_config(man_file)
+    if man is None:
         return False
+    man["optimizations"].update(patch)
     try:
         os.makedirs(os.path.dirname(man_file), exist_ok=True)
         with open(man_file, "w", encoding="utf-8") as f:
@@ -2034,8 +2045,11 @@ def cmd_optimizations(args=None):
     args = args or []
     cwd = os.getcwd()
     if not args or args == ["list"]:
+        man = load_optimization_config(os.path.join(cwd, ".harness", "config.json"))
+        if man is None:
+            return False
+        opts = man["optimizations"]
         print("[harness] optimizations (all on by default):")
-        opts = read_optimizations(cwd)
         for o in OPTIMIZATIONS:
             print(f"  {o['name']} [{o['scope']}] {'on' if opts[o['name']] else 'off'} - {o['desc']}")
         return True

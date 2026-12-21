@@ -806,3 +806,38 @@ def test_optimizations_lists_and_toggles_all(harness, tmp_path):
         harness("optimizations", action, "all")
         settings = json.loads(config.read_bytes())["optimizations"]
         assert settings and all(value is enabled for value in settings.values())
+
+
+@pytest.mark.parametrize("invalid", [
+    b'{"optimizations":', b'{"note":"\xff"}', b'{"optimizations":{"map-index":"off"}}',
+])
+def test_optimization_listing_rejects_invalid_config(harness, tmp_path, invalid):
+    config = tmp_path / ".harness/config.json"
+    config.parent.mkdir()
+    config.write_bytes(invalid)
+    for args in [(), ("list",)]:
+        output = harness("optimizations", *args, status=1)
+        assert ".harness/config.json" in output
+        assert "map-index" not in output
+        assert config.read_bytes() == invalid
+
+
+def test_optimization_listing_merges_defaults_without_writing(harness, tmp_path):
+    config = tmp_path / ".harness/config.json"
+    config.parent.mkdir()
+    original = b'{"optimizations":{"map-index":false,"custom-option":true}}'
+    config.write_bytes(original)
+    output = harness("optimizations", "list")
+    assert "map-index [ram] off" in output
+    assert "prune-memory [ram] on" in output
+    assert "custom-option" not in output
+    assert config.read_bytes() == original
+
+
+@pytest.mark.skipif(not hasattr(os, "mkfifo"), reason="requires named pipes")
+def test_optimization_listing_rejects_config_pipe(harness, tmp_path):
+    config = tmp_path / ".harness/config.json"
+    config.parent.mkdir()
+    os.mkfifo(config)
+    assert ".harness/config.json" in harness("optimizations", "list", status=1)
+    assert config.is_fifo()
