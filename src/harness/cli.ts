@@ -3915,15 +3915,26 @@ function writeOptimizations(
   patch: Record<string, boolean>,
 ): boolean {
   const manFile = path.join(cwd, ".harness", "config.json");
-  const man = loadOptimizationConfig(manFile);
-  if (!man) return false;
-  Object.assign(man.optimizations, patch);
+  const lock = manFile + ".skill-add.lock";
+  let fd: number;
   try {
     fs.mkdirSync(path.dirname(manFile), { recursive: true });
+    fd = fs.openSync(lock, "wx");
+  } catch {
+    console.log("[harness] optimizations - could not reserve the manifest for writing");
+    return false;
+  }
+  try {
+    fs.closeSync(fd);
+    const man = loadOptimizationConfig(manFile);
+    if (!man) return false;
+    Object.assign(man.optimizations, patch);
     fs.writeFileSync(manFile, JSON.stringify(man, null, 2));
   } catch {
     console.log("[harness] FAIL - could not write .harness/config.json");
     return false;
+  } finally {
+    fs.rmSync(lock, { force: true });
   }
   return true;
 }

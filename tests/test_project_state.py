@@ -745,6 +745,31 @@ def test_optimization_toggle_preserves_invalid_config(harness, tmp_path, invalid
     output = harness("optimizations", "disable", "map-index", status=1)
     assert ".harness/config.json" in output
     assert config.read_bytes() == invalid
+    assert not config.with_name("config.json.skill-add.lock").exists()
+
+
+def test_optimization_toggle_respects_pending_manifest_write(harness, tmp_path):
+    config = tmp_path / ".harness/config.json"
+    config.parent.mkdir()
+    lock = config.with_name("config.json.skill-add.lock")
+    original = b'{"optimizations":{"map-index":true}}'
+    config.write_bytes(original)
+    pending = json.loads(original)
+    pending["addedSkills"] = [{"name": "routes"}]
+    staged = json.dumps(pending).encode()
+    lock.write_bytes(staged)
+
+    output = harness("optimizations", "disable", "map-index", status=1)
+    assert "reserve the manifest" in output
+    assert lock.read_bytes() == staged
+    assert config.read_bytes() == original
+
+    lock.replace(config)
+    harness("optimizations", "disable", "map-index")
+    updated = json.loads(config.read_bytes())
+    assert updated["optimizations"]["map-index"] is False
+    assert updated["addedSkills"] == pending["addedSkills"]
+    assert not lock.exists()
 
 
 def test_optimization_toggle_creates_and_updates_config(harness, tmp_path):

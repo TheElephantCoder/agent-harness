@@ -2016,17 +2016,26 @@ def load_optimization_config(man_file):
 
 def write_optimizations(cwd, patch):
     man_file = os.path.join(cwd, ".harness", "config.json")
-    man = load_optimization_config(man_file)
-    if man is None:
-        return False
-    man["optimizations"].update(patch)
+    lock = man_file + ".skill-add.lock"
     try:
         os.makedirs(os.path.dirname(man_file), exist_ok=True)
+        reservation = open(lock, "x")
+    except OSError:
+        print("[harness] optimizations - could not reserve the manifest for writing")
+        return False
+    try:
+        reservation.close()
+        man = load_optimization_config(man_file)
+        if man is None:
+            return False
+        man["optimizations"].update(patch)
         with open(man_file, "w", encoding="utf-8") as f:
             json.dump(man, f, indent=2)
     except OSError:
         print("[harness] FAIL - could not write .harness/config.json")
         return False
+    finally:
+        os.unlink(lock)
     return True
 
 def read_disabled_by_perf(text):
