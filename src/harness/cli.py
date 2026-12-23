@@ -3164,7 +3164,9 @@ def main():
     u = sub.add_parser("upgrade")
     u.add_argument("--check", action="store_true")
 
-    for name in ["skill", "memory", "instinct", "research", "security", "optimize", "optimizations", "adapter", "map", "cost", "status", "version"]:
+    sub.add_parser("map", description="Index the current directory in .harness/MAP.md")
+
+    for name in ["skill", "memory", "instinct", "research", "security", "optimize", "optimizations", "adapter", "cost", "status", "version"]:
         s = sub.add_parser(name)
         s.add_argument("args", nargs=argparse.REMAINDER)
 

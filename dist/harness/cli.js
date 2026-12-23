@@ -3777,6 +3777,10 @@ async function runCommand(cmd, flags) {
             return cmdBench(flags);
         }
         case "map": {
+            if (flags.length > 0) {
+                console.log("[harness] map takes no arguments. Run harness map in the directory to index.");
+                return false;
+            }
             return cmdMap();
         }
         case "cost": {

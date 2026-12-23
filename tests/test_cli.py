@@ -323,6 +323,41 @@ def test_cost_skips_named_pipes(tmp_path):
         assert "events.pipe" not in result.stdout
 
 
+def test_map_rejects_arguments_before_writing(tmp_path):
+    import subprocess
+    from pathlib import Path
+
+    root = Path(__file__).resolve().parents[1]
+    for name, command, usage_error in [
+        ("node", ["node", str(root / "dist/harness/cli.js")], 1),
+        ("python", [sys.executable, str(root / "src/harness/cli.py")], 2),
+    ]:
+        project = tmp_path / name
+        project.mkdir()
+        index = project / ".harness/MAP.md"
+        config = project / ".harness/config.json"
+
+        def run(*args):
+            return subprocess.run(
+                [*command, *args], cwd=project, capture_output=True, text=True, timeout=10,
+                env=dict(os.environ, NO_UPDATE_NOTIFIER="1"),
+            )
+
+        assert run("map", "--help").returncode == 0
+        assert run("map", "--dry-run").returncode == usage_error
+        assert not index.parent.exists()
+
+        run("init").check_returncode()
+        saved = index.read_bytes(), config.read_bytes()
+        (project / "routes.py").write_text("def match(): pass\n")
+        for args in [("src",), ("src", "--dry-run"), ("--dry-run",)]:
+            result = run("map", *args)
+            assert result.returncode == usage_error, (result.stdout, result.stderr)
+            assert (index.read_bytes(), config.read_bytes()) == saved
+        run("map").check_returncode()
+        assert "routes.py" in index.read_text()
+
+
 def test_map_skips_named_pipes(tmp_path):
     import subprocess
     from pathlib import Path
