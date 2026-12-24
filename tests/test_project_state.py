@@ -99,6 +99,45 @@ def test_map_keeps_doctor_in_sync(harness, tmp_path):
     assert "MAP.md" in harness("doctor", "--strict", status=1)
 
 
+def test_map_respects_pending_manifest_write(harness, tmp_path):
+    harness("init")
+    index = tmp_path / ".harness/MAP.md"
+    manifest = tmp_path / ".harness/config.json"
+    lock = manifest.with_name("config.json.skill-add.lock")
+    original = index.read_bytes(), manifest.read_bytes()
+    pending = json.loads(manifest.read_bytes())
+    pending["optimizations"]["fast-hooks"] = False
+    staged = json.dumps(pending).encode()
+    lock.write_bytes(staged)
+    (tmp_path / "routes.py").write_text("def match(): pass\n")
+
+    assert "reserve the manifest" in harness("map", status=1)
+    assert (index.read_bytes(), manifest.read_bytes()) == original
+    assert lock.read_bytes() == staged
+
+    lock.replace(manifest)
+    harness("map")
+    assert not lock.exists()
+    assert "routes.py" in index.read_text()
+    assert json.loads(manifest.read_bytes())["optimizations"]["fast-hooks"] is False
+    harness("doctor", "--strict")
+
+
+def test_map_releases_lock_after_failed_writes(harness, tmp_path):
+    index = tmp_path / ".harness/MAP.md"
+    manifest = tmp_path / ".harness/config.json"
+    lock = manifest.with_name("config.json.skill-add.lock")
+    index.mkdir(parents=True)
+    assert "could not write" in harness("map", status=1)
+    assert not lock.exists()
+
+    index.rmdir()
+    manifest.write_text("{")
+    assert "could not update" in harness("map", status=1)
+    assert not lock.exists()
+    assert manifest.read_text() == "{"
+
+
 def test_failed_skill_add_can_retry(harness, tmp_path):
     harness("init")
     source = make_skill(tmp_path)

@@ -3432,17 +3432,27 @@ export function buildMap(cwd) {
 function cmdMap() {
     const cwd = process.cwd();
     const r = buildMap(cwd);
+    const lock = path.join(cwd, ".harness", "config.json.skill-add.lock");
     try {
-        fs.mkdirSync(path.join(cwd, ".harness"), { recursive: true });
+        writeProjectFile(lock, "", false);
+    }
+    catch {
+        console.log("[harness] map - could not reserve the manifest for writing");
+        return false;
+    }
+    try {
         fs.writeFileSync(path.join(cwd, ".harness", "MAP.md"), r.text);
+        if (!refreshManifestSha(cwd, ".harness/MAP.md")) {
+            console.log("[harness] FAIL - map written, could not update .harness/config.json");
+            return false;
+        }
     }
     catch {
         console.log("[harness] FAIL - map: could not write .harness/MAP.md");
         return false;
     }
-    if (!refreshManifestSha(cwd, ".harness/MAP.md")) {
-        console.log("[harness] FAIL - map written, could not update .harness/config.json");
-        return false;
+    finally {
+        fs.rmSync(lock, { force: true });
     }
     console.log(`[harness] ok - map: ${r.files} files, ${r.lines} lines, ~${fmtTok(r.tokens)} tokens -> .harness/MAP.md${r.omitted > 0 ? ` (${r.omitted} omitted, capped at ${MAP_MAX_FILES})` : ""}`);
     return true;

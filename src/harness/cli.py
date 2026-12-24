@@ -1837,16 +1837,23 @@ def build_map(cwd):
 def cmd_map(args=None):
     cwd = os.getcwd()
     r = build_map(cwd)
+    lock = os.path.join(cwd, ".harness", "config.json.skill-add.lock")
     try:
-        os.makedirs(os.path.join(cwd, ".harness"), exist_ok=True)
+        write_project_file(lock, "", False)
+    except OSError:
+        print("[harness] map - could not reserve the manifest for writing")
+        return False
+    try:
         with open(os.path.join(cwd, ".harness", "MAP.md"), "w", encoding="utf-8") as f:
             f.write(r["text"])
+        if not refresh_manifest_sha(cwd, os.path.join(".harness", "MAP.md")):
+            print("[harness] FAIL - map written, could not update .harness/config.json")
+            return False
     except OSError:
         print("[harness] FAIL - map: could not write .harness/MAP.md")
         return False
-    if not refresh_manifest_sha(cwd, os.path.join(".harness", "MAP.md")):
-        print("[harness] FAIL - map written, could not update .harness/config.json")
-        return False
+    finally:
+        os.unlink(lock)
     print(f"[harness] ok - map: {r['files']} files, {r['lines']} lines, ~{fmt_tok(r['tokens'])} tokens -> .harness/MAP.md" + (f" ({r['omitted']} omitted, capped at {MAP_MAX_FILES})" if r['omitted'] else ""))
     return True
 
