@@ -40,6 +40,48 @@ def test_force_preserves_synced_memory(harness, tmp_path):
     assert memory.is_file()
 
 
+def test_memory_sync_respects_pending_manifest_write(harness, tmp_path):
+    harness("init")
+    memory = tmp_path / "MEMORY.md"
+    archive = tmp_path / "MEMORY.archive.md"
+    manifest = tmp_path / ".harness/config.json"
+    lock = manifest.with_name("config.json.skill-add.lock")
+    saved = memory.read_bytes(), manifest.read_bytes()
+    pending = json.loads(manifest.read_bytes())
+    pending["optimizations"]["prune-memory"] = False
+    staged = json.dumps(pending).encode()
+    lock.write_bytes(staged)
+    note = "Check retry behavior"
+
+    assert "reserve the manifest" in harness("memory", "sync", note, status=1)
+    assert (memory.read_bytes(), manifest.read_bytes()) == saved
+    assert not archive.exists()
+    assert lock.read_bytes() == staged
+
+    lock.replace(manifest)
+    assert "pruning off" in harness("memory", "sync", note)
+    assert memory.read_text().count(note) == 1
+    assert not lock.exists()
+    assert json.loads(manifest.read_bytes())["optimizations"]["prune-memory"] is False
+    harness("doctor", "--strict")
+
+
+def test_memory_sync_releases_lock_on_prune_failure(harness, tmp_path):
+    harness("init")
+    (tmp_path / "MEMORY.md").write_text(("x" * 500 + "\n") * 20)
+    (tmp_path / "MEMORY.archive.md").mkdir()
+    assert "could not prune" in harness("memory", "sync", "New entry", status=1)
+    assert not (tmp_path / ".harness/config.json.skill-add.lock").exists()
+
+
+def test_standalone_memory_sync_keeps_project_uninitialized(harness, tmp_path):
+    memory = tmp_path / "MEMORY.md"
+    memory.write_text("Local notes\n")
+    harness("memory", "sync", "Standalone entry")
+    assert "Standalone entry" in memory.read_text()
+    assert not (tmp_path / ".harness").exists()
+
+
 def test_force_preserves_unowned_files(harness, tmp_path):
     instructions = tmp_path / "AGENTS.md"
     instructions.write_text("Run the local routing tests.\n")

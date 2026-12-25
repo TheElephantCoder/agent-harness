@@ -2943,6 +2943,22 @@ function cmdMemorySync(note: string): boolean {
       : "[harness] memory - no MEMORY.md here (run harness init)");
     return false;
   }
+  const lock = path.join(process.cwd(), ".harness", "config.json.skill-add.lock");
+  if (!fs.existsSync(path.dirname(lock))) return appendMemoryNote(memFile, note);
+  try {
+    writeProjectFile(lock, "", false);
+  } catch {
+    console.log("[harness] memory sync - could not reserve the manifest for writing");
+    return false;
+  }
+  try {
+    return appendMemoryNote(memFile, note);
+  } finally {
+    fs.rmSync(lock, { force: true });
+  }
+}
+
+function appendMemoryNote(memFile: string, note: string): boolean {
   const stamp = new Date().toISOString().slice(0, 10);
   try {
     fs.appendFileSync(memFile, `\n- (${stamp}) ${note}\n`);

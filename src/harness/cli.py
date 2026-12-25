@@ -2282,6 +2282,21 @@ def cmd_memory_sync(note):
         else:
             print("[harness] memory - no MEMORY.md here (run harness init)")
         return False
+    lock = os.path.join(os.getcwd(), ".harness", "config.json.skill-add.lock")
+    if not os.path.exists(os.path.dirname(lock)):
+        return append_memory_note(mem_file, note)
+    try:
+        write_project_file(lock, "", False)
+    except OSError:
+        print("[harness] memory sync - could not reserve the manifest for writing")
+        return False
+    try:
+        return append_memory_note(mem_file, note)
+    finally:
+        os.unlink(lock)
+
+
+def append_memory_note(mem_file, note):
     stamp = time.strftime("%Y-%m-%d", time.gmtime())
     try:
         with open(mem_file, "a", encoding="utf-8") as f:
