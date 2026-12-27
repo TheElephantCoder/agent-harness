@@ -1160,6 +1160,10 @@ def prune_file(abs_path, budget):
 def cmd_memory_prune():
     """prune MEMORY.md + rotate its archive, nothing else. optimize layers
     hook timing, exec repair, ollama unload and the skill report on top."""
+    return with_memory_lock("prune", prune_project_memory)
+
+
+def prune_project_memory():
     cwd = os.getcwd()
     opts = read_optimizations(cwd)
     mem = next((os.path.join(cwd, f) for f in ["MEMORY.md", os.path.join(".kiro", "MEMORY.md")]
@@ -2282,16 +2286,20 @@ def cmd_memory_sync(note):
         else:
             print("[harness] memory - no MEMORY.md here (run harness init)")
         return False
+    return with_memory_lock("sync", lambda: append_memory_note(mem_file, note))
+
+
+def with_memory_lock(command, action):
     lock = os.path.join(os.getcwd(), ".harness", "config.json.skill-add.lock")
     if not os.path.exists(os.path.dirname(lock)):
-        return append_memory_note(mem_file, note)
+        return action()
     try:
         write_project_file(lock, "", False)
     except OSError:
-        print("[harness] memory sync - could not reserve the manifest for writing")
+        print(f"[harness] memory {command} - could not reserve the manifest for writing")
         return False
     try:
-        return append_memory_note(mem_file, note)
+        return action()
     finally:
         os.unlink(lock)
 

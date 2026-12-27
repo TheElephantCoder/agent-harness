@@ -66,11 +66,41 @@ def test_memory_sync_respects_pending_manifest_write(harness, tmp_path):
     harness("doctor", "--strict")
 
 
-def test_memory_sync_releases_lock_on_prune_failure(harness, tmp_path):
+def test_prune_respects_pending_manifest_write(harness, tmp_path):
+    harness("init")
+    memory = tmp_path / "MEMORY.md"
+    archive = tmp_path / "MEMORY.archive.md"
+    manifest = tmp_path / ".harness/config.json"
+    lock = manifest.with_name("config.json.skill-add.lock")
+    harness("optimizations", "disable", "prune-memory")
+    harness("memory", "sync", "x" * 8100)
+    harness("optimizations", "enable", "prune-memory")
+    harness("doctor", "--strict")
+    saved = memory.read_bytes(), manifest.read_bytes()
+    pending = json.loads(manifest.read_bytes())
+    pending["optimizations"]["fast-hooks"] = False
+    staged = json.dumps(pending).encode()
+    lock.write_bytes(staged)
+
+    assert "reserve the manifest" in harness("memory", "prune", status=1)
+    assert (memory.read_bytes(), manifest.read_bytes()) == saved
+    assert not archive.exists()
+    assert lock.read_bytes() == staged
+
+    lock.replace(manifest)
+    assert "lines archived" in harness("memory", "prune")
+    assert archive.read_text().count("x" * 8100) == 1
+    assert not lock.exists()
+    assert json.loads(manifest.read_bytes())["optimizations"]["fast-hooks"] is False
+    harness("doctor", "--strict")
+
+
+@pytest.mark.parametrize("command", [("sync", "New entry"), ("prune",)])
+def test_memory_releases_lock_on_prune_failure(harness, tmp_path, command):
     harness("init")
     (tmp_path / "MEMORY.md").write_text(("x" * 500 + "\n") * 20)
     (tmp_path / "MEMORY.archive.md").mkdir()
-    assert "could not prune" in harness("memory", "sync", "New entry", status=1)
+    assert "could not prune" in harness("memory", *command, status=1)
     assert not (tmp_path / ".harness/config.json.skill-add.lock").exists()
 
 

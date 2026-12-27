@@ -2758,6 +2758,10 @@ export function pruneFile(
 // optimize layers hook timing, exec repair, ollama unload and the skill
 // report on top (both previously ran from `memory prune`).
 function cmdMemoryPrune(): boolean {
+  return withMemoryLock("prune", pruneProjectMemory);
+}
+
+function pruneProjectMemory(): boolean {
   const cwd = process.cwd();
   const opts = readOptimizations(cwd);
   const mem = ["MEMORY.md", path.join(".kiro", "MEMORY.md")]
@@ -2943,16 +2947,20 @@ function cmdMemorySync(note: string): boolean {
       : "[harness] memory - no MEMORY.md here (run harness init)");
     return false;
   }
+  return withMemoryLock("sync", () => appendMemoryNote(memFile, note));
+}
+
+function withMemoryLock(command: "sync" | "prune", action: () => boolean): boolean {
   const lock = path.join(process.cwd(), ".harness", "config.json.skill-add.lock");
-  if (!fs.existsSync(path.dirname(lock))) return appendMemoryNote(memFile, note);
+  if (!fs.existsSync(path.dirname(lock))) return action();
   try {
     writeProjectFile(lock, "", false);
   } catch {
-    console.log("[harness] memory sync - could not reserve the manifest for writing");
+    console.log(`[harness] memory ${command} - could not reserve the manifest for writing`);
     return false;
   }
   try {
-    return appendMemoryNote(memFile, note);
+    return action();
   } finally {
     fs.rmSync(lock, { force: true });
   }
