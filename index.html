@@ -3,10 +3,10 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<title>agent-harness — performance layer for coding agents</title>
-<meta name="description" content="Performance layer for coding agents. Skills, instincts, memory, security and research-first for Claude Code, Codex, Opencode, Cursor.">
+<title>agent-harness — project memory for coding agents</title>
+<meta name="description" content="Keep project notes, a repository map and reusable skills alongside your code. Share them across coding tools.">
 <meta property="og:title" content="agent-harness">
-<meta property="og:description" content="Skills, instincts, memory, security and research-first that works the same in Claude Code, Codex, Opencode, Cursor.">
+<meta property="og:description" content="Keep project notes, a repository map and reusable skills alongside your code. Share them across coding tools.">
 <meta property="og:url" content="https://theelephantcoder.com/agent-harness">
 <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='.9em' font-size='90'>◍</text></svg>">
 <link rel="stylesheet" href="style.css">
@@ -31,9 +31,9 @@
 <section class="hero">
   <div class="blob" aria-hidden="true"></div>
   <div class="wrap">
-    <p class="eyebrow">Claude Code • Codex • Opencode • Cursor • Kiro CLI • Kiro • Cline • Aider</p>
-    <h1>Your agents should remember things.</h1>
-    <p class="lead">Skills, instincts, memory, security and research-first — one layer that works the same in every harness, including Kiro. Less re-reading, fewer wasted tokens, no guessing at APIs.</p>
+    <p class="eyebrow">Claude Code • Codex • OpenCode • Cursor • Kiro CLI • Kiro • Cline • Aider</p>
+    <h1>Keep project knowledge with the code.</h1>
+    <p class="lead">Save a debugging note, map the repository and share the same instructions across your coding tools. The files stay in your project, ready for the next session.</p>
     <div class="hero-actions">
       <a class="btn" href="#start">Quick start</a>
       <a class="btn ghost" href="https://github.com/TheElephantCoder/agent-harness">View source</a>
@@ -46,12 +46,11 @@
   </div>
 </section>
 
-<section class="stats">
-  <div class="wrap stats-grid">
-    <div><strong>180s → 13s<a class="asterisk" href="#perf-note" aria-label="see performance note">*</a></strong><span>cold start on 250k LOC</span></div>
-    <div><strong>~65%</strong><span>fewer tokens per task</span></div>
-    <div><strong>~40%</strong><span>fewer tool calls</span></div>
-    <div><strong>&lt;100ms</strong><span>hook p99 overhead</span></div>
+<section class="perf" id="perf-note">
+  <div class="wrap">
+    <h2>Does it save tokens?</h2>
+    <p class="muted">It depends on the model and task. In our first 36 attempts on a small TypeScript project, mean token use rose in four of six comparisons and fell in two. The bare agent passed 17 of 18 attempts. With harness it passed 15 of 18.</p>
+    <a href="benchmark.html">See the tasks, pass rates and raw data →</a>
   </div>
 </section>
 
@@ -63,18 +62,18 @@
       <code class="snippet">harness skill list</code>
     </div>
     <div class="card">
-      <h3>Instincts</h3>
-      <p>Hooks that fire on their own. Pre-tool guard, post-edit format + typecheck, session hydration. Muscle memory for agents.</p>
-      <code class="snippet">instincts/research-first blocks edits until plan exists</code>
+      <h3>Repository map</h3>
+      <p>Build an index of directories and files. Open <code>.harness/MAP.md</code> to find where to start reading.</p>
+      <code class="snippet">harness map</code>
     </div>
     <div class="card">
       <h3>Memory</h3>
-      <p>Tiered <code>MEMORY.md</code> under 8k tokens. Hot always, warm on keyword, cold on demand. Overflow archives with <code>harness optimize</code>, no 3 minute re-explanation.</p>
-      <code class="snippet">memory/MEMORY.md + SOUL.md + USER.md</code>
+      <p>Keep decisions and test commands in <code>MEMORY.md</code>. Pruning moves overflow into a local archive.</p>
+      <code class="snippet">harness memory show</code>
     </div>
     <div class="card">
-      <h3>Security</h3>
-      <p>Default deny. Prompt injection check, secret scan before commit, bash allowlist, file boundaries. Catches the dumb mistakes.</p>
+      <h3>Project checks</h3>
+      <p>Check installed files, hooks and adapters. Scan staged changes for secrets before committing.</p>
       <code class="snippet">harness doctor</code>
     </div>
     <div class="card">
@@ -91,11 +90,11 @@
     <p class="muted">You write skills and memory once. <code>harness init</code> installs to each tool's config.</p>
     <div class="compat-grid">
       <div><strong>Claude Code</strong><span>.claude/settings.json + .claude/skills/</span></div>
-      <div><strong>Opencode</strong><span>opencode.json</span></div>
+      <div><strong>OpenCode</strong><span>.opencode/plugins/harness.js</span></div>
       <div><strong>Codex</strong><span>.codex/hooks.json</span></div>
       <div><strong>Cursor</strong><span>.cursor/rules/*.mdc</span></div>
-      <div><strong>Kiro CLI</strong><span>.kiro/skills/ + .kiro/settings.json</span></div>
-      <div><strong>Kiro</strong><span>.kiro/steering/ + .kiro/settings.json</span></div>
+      <div><strong>Kiro CLI</strong><span>.kiro/skills/ + .kiro/hooks/</span></div>
+      <div><strong>Kiro</strong><span>.kiro/steering/ + .kiro/hooks/</span></div>
       <div><strong>Cline</strong><span>.clinerules/ + AGENTS.md</span></div>
       <div><strong>Aider</strong><span>.aider.conf.yml + CONVENTIONS.md</span></div>
       <div><strong>Generic</strong><span>.harness/ + AGENTS.md</span></div>
@@ -134,18 +133,12 @@ harness</code></pre>
 
 <section class="perf">
   <div class="wrap">
-    <h2>One setup, measured</h2>
-    <p class="muted">My own project, my own runs: 250k LOC TypeScript monorepo, M2 Max. Independent A/B results on other stacks live on the <a href="benchmark.html">Benchmark tab</a>. Run it yourself.</p>
-    <pre class="bench"><code>harness bench --quick
+    <h2>Measure your setup</h2>
+    <p class="muted">Time CLI startup and hooks, estimate skill sizes and check adapters. Each run saves a local baseline in <code>.harness/bench.json</code>.</p>
+    <pre class="bench"><code>harness bench
+# Change a skill or hook, then compare
 harness bench --compare</code></pre>
-    <div class="perf-table">
-      <div class="row head"><span>metric</span><span>before</span><span>after</span></div>
-      <div class="row"><span>cold start</span><span>~180s</span><span>~13s</span></div>
-      <div class="row"><span>tokens / task</span><span>~142k</span><span>~48k</span></div>
-      <div class="row"><span>tool calls</span><span>87</span><span>51</span></div>
-      <div class="row"><span>hook p99</span><span>—</span><span>87ms</span></div>
-    </div>
-    <p class="muted">Verified regardless of model: <code>optimize</code> shrinks overgrown memory 3–11x to budget, the repo index compresses orientation 13.5x vs reading everything, policy hooks run in milliseconds. <a href="benchmark.html">Methods and numbers</a>.</p>
+    <p class="muted">For task-level token counts, use your agent’s logs and <a href="docs/#benchmarking">compare the same tasks with and without harness</a>.</p>
   </div>
 </section>
 
@@ -175,12 +168,6 @@ harness doctor</code></pre>
 </section>
 </main>
 
-<section class="perf-note">
-  <div class="wrap">
-    <p id="perf-note" class="muted small">* Single-setup numbers from my own project (250k LOC TypeScript monorepo, M2 Max). Independent A/B runs on other models and hardware live on the <a href="benchmark.html">Benchmark tab</a>, results vary. Run <code>harness bench --quick</code> to measure your own.</p>
-  </div>
-</section>
-
 <footer class="foot">
   <div class="wrap foot-inner">
     <span>MIT © TheElephantCoder</span>
@@ -205,14 +192,6 @@ document.querySelectorAll('.tab').forEach(t=>{
     t.classList.add('active');
     t.setAttribute('aria-pressed','true');
     document.getElementById('panel-'+t.dataset.tab).classList.add('active');
-  });
-});
-document.querySelectorAll('a.asterisk[href^="#"]').forEach(a=>{
-  a.addEventListener('click',e=>{
-    e.preventDefault();
-    const el=document.querySelector(a.getAttribute('href'));
-    if(el) el.scrollIntoView({behavior:'smooth',block:'start'});
-    history.replaceState(null,'',a.getAttribute('href'));
   });
 });
 (function(){

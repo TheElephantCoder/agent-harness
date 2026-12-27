@@ -126,7 +126,7 @@
     <h2 id="overview">Overview</h2>
     <p>agent-harness is a small local layer that makes coding agents fast, consistent and safe across harnesses. It doesn't replace Claude Code, Codex, Opencode, Cursor, Kiro CLI, Kiro, Cline or Aider. It sits on top and gives them the same skills, hooks, memory, guardrails and research workflow. You write once in <code>skills/</code>, <code>instincts/</code>, <code>memory/</code>, <code>security/</code>, <code>research/</code> and it transpiles to each tool.</p>
     <p>I built it because every new session re-read the whole codebase for 2-3 minutes, re-researched the same question, then guessed at APIs. That burns tokens and time. Harness caches what matters and enforces a research step before edits so you don't pay for the same work twice.</p>
-    <div class="callout"><strong>What it optimizes:</strong> time to useful (cold start), tokens per task, tool calls per task, and hook latency. All numbers below are measured with <code>harness bench</code>, not estimates. See <a href="#performance">Performance</a> for how to repro.</div>
+    <div class="callout">Use <code>harness bench</code> for local timing. Read the <a href="../benchmark.html">task comparisons</a> for measured agent usage.</div>
     <h3>When to use it</h3>
     <ul>
       <li>You use more than one harness (Claude Code one day, Opencode next, Cursor for teammates) and want the same behavior.</li>
@@ -172,7 +172,7 @@ your project:   .harness / AGENTS.md / MEMORY.md / research/</code></pre>
     <h3>Progressive disclosure</h3>
     <p>Don't load everything at boot. Skills load on trigger keywords, memory is tiered hot/warm/cold, research is fetched only for the task at hand. That keeps cold start small and leaves the context window for actual work. A skill that's never triggered costs zero tokens.</p>
     <h3>Performance as a feature</h3>
-    <p>Every addition of a skill or hook has to stay within budgets: cold start &lt;15s, tokens &lt;50k, hook p99 &lt;100ms. <code>harness bench</code> is part of CI and fails on ~10% regressions. If you can't measure it, don't claim it. The perf section has repro steps so anyone can check on their machine.</p>
+    <p>CI runs <code>harness bench --quick</code> to check local timing and skill size budgets.</p>
     <h3>Default deny</h3>
     <p>For security, deny by default and allowlist. That applies to bash commands, file writes, network fetches and secrets. It's easier to add an allow than to clean up after a leaked key. Hooks enforce it without you having to prompt.</p>
     <h3>Small surface, composable</h3>
@@ -209,7 +209,7 @@ Project files + git</code></pre>
       <li><strong>Plan:</strong> writes <code>research/plans/&lt;task&gt;.md</code>, shows it, waits for ok.</li>
       <li><strong>Implement:</strong> <code>pre-tool</code> validates (allowlist + injection), <code>edit</code> runs, <code>post-edit</code> formats.</li>
       <li><strong>Verify:</strong> tests + <code>harness bench --quick</code> + <code>harness security audit</code>.</li>
-      <li><strong>Session end:</strong> <code>harness memory sync</code> distills raw session notes into <code>MEMORY.md</code>, prunes, adds ADRs.</li>
+      <li><strong>Session end:</strong> Save a short note with <code>harness memory sync "Use npm test for this project."</code></li>
     </ol>
     <h3>Why transpile instead of copy-paste</h3>
     <p>Each harness expects a different path and JSON schema for the same idea. Claude wants <code>.claude/settings.json:hooks</code>, Opencode wants <code>opencode.json:hooks</code>, Cursor wants <code>.mdc</code> with frontmatter. Adapters keep one source of truth in <code>skills/</code> and <code>instincts/</code> and generate the per-harness files. <code>harness doctor --fix</code> keeps them in sync and <code>--strict</code> fails CI on drift. That also means skill deduplication — one copy, not five.</p>
@@ -258,7 +258,7 @@ Project files + git</code></pre>
     post-edit/hook.json + check.sh
     research-first/hook.json + enforce.sh
   memory/
-    MEMORY.md                # curated long-term, keep &lt;8k tokens
+    MEMORY.md                # curated long-term, keep concise
     SOUL.md                  # agent identity
     USER.md                  # user identity
     README.md
@@ -333,12 +333,9 @@ npm link</code></pre>
     <h2 id="quickstart">Quick start</h2>
     <p>Start in a project you already work in. Harness is additive — it doesn't move files around.</p>
     <pre><code>cd your-project
-harness init                 # interactive picker
-harness init --auto          # detect what you use (looks for .claude, opencode.json, .cursor)
-harness init --migrate       # add to existing project, don't overwrite existing configs
-harness init --harness claude,opencode  # explicit
-harness doctor               # check wiring, shows skills/instincts/memory/security/adapters
-harness bench --quick        # 30s sanity check</code></pre>
+harness init --auto   # use --migrate instead to preserve existing configuration
+harness doctor
+harness</code></pre>
     <h3>What <code>init</code> creates</h3>
     <pre><code>your-project/
   .harness/config.json
@@ -360,14 +357,12 @@ harness bench --quick        # 30s sanity check</code></pre>
       <li>Make a small edit via the agent and watch <code>instincts/pre-tool</code> and <code>post-edit</code> fire.</li>
     </ol>
     <h3>Day to day</h3>
-    <pre><code>harness memory sync                          # distill session → MEMORY.md (also on exit)
-harness skill search "review"
-harness skill add owner/repo
-harness skill list
-harness research "best way to do X"  # caches findings with citations
-harness security audit
-harness bench --compare main         # before/after for perf work</code></pre>
-    <p>For existing repos, start with <code>--migrate</code> then <code>harness memory sync</code> after your first session so the next session hydrates in seconds instead of minutes.</p>
+    <pre><code>harness memory sync "Use npm test for the full suite."
+harness memory show
+harness map
+harness doctor
+harness bench --compare</code></pre>
+    <p>For existing repos, start with <code>--migrate</code> then <code>harness memory sync "your note"</code> after your first session so the next session hydrates in seconds instead of minutes.</p>
     <div class="pager">
       <a href="#install"><span>← Previous</span><strong>Installation</strong></a>
       <a href="#concepts"><span>Next →</span><strong>Core concepts</strong></a>
@@ -392,7 +387,7 @@ harness core:   skills | instincts | memory | security | research
 your project:   .harness / AGENTS.md / MEMORY.md / research/</code></pre>
     <ul>
       <li><strong>Progressive disclosure:</strong> skills load on demand, memory is tiered hot/warm/cold. Not everything at boot. That's how cold start stays small.</li>
-      <li><strong>Cache + batch + compress:</strong> research findings are cached, reads are batched per turn, MEMORY.md is kept under 8k.</li>
+      <li><strong>Cache + batch + compress:</strong> research findings are cached, reads are batched per turn, MEMORY.md is kept concise.</li>
       <li><strong>Local-first:</strong> no telemetry, no cloud, just markdown + JSON in git. Adapters are pure transpilers.</li>
     </ul>
     <div class="callout"><strong>AGENTS.md</strong> is the short version. Keep it tight for the agent. This docs site is the long version for you. <code>harness init</code> keeps them in sync across harnesses.</div>
@@ -410,15 +405,14 @@ your project:   .harness / AGENTS.md / MEMORY.md / research/</code></pre>
       <li><strong>Approve</strong> — show plan, wait for ok. Tiny single-file edits may auto-approve.</li>
       <li><strong>Build</strong> — implement via <code>edit</code>/<code>write</code> (pre-tool validates).</li>
       <li><strong>Verify</strong> — tests + <code>harness bench --quick</code> + <code>harness security audit</code>.</li>
-      <li><strong>Remember</strong> — <code>harness memory sync</code> distills learnings.</li>
+      <li><strong>Remember</strong> Save a short note with <code>harness memory sync "Use npm test for this project."</code></li>
     </ol>
     <h3>Light: fix → verify → remember</h3>
     <p>For single-file typo fixes, the <code>research-first</code> hook lets it through without a plan. Still run <code>harness security scan --staged</code> before commit.</p>
     <h3>Perf-focused: bench → change → bench</h3>
-    <pre><code>harness bench --compare main   # baseline
-# make change
-harness bench --compare main   # before/after, must not regress &gt;10%
-harness bench --profile --harness claude</code></pre>
+    <pre><code>harness bench
+# Make one change
+harness bench --compare</code></pre>
     <h3>Choosing</h3>
     <table>
       <tr><th>situation</th><th>workflow</th></tr>
@@ -531,7 +525,7 @@ Keep it focused. Put longer references in references/</code></pre>
     <h4>research-first</h4>
     <p>Requires <code>research/findings/&lt;topic&gt;.md</code> and <code>research/plans/&lt;task&gt;.md</code> before any multi-file edit. Template in <code>research/template.md</code>. Blocks via <code>instincts/research-first</code>. See <a href="#research">Research-first</a>.</p>
     <h4>performance</h4>
-    <p>Batch independent reads/greps per turn, grep before read, progressive disclosure for memory, keep MEMORY.md under 8k, surgical <code>edit</code> over full rewrites, measure with <code>harness bench</code>. Targets: cold start &lt;15s, tokens &lt;50k, tool calls &lt;60, hook p99 &lt;100ms.</p>
+    <p>Batch independent reads/greps per turn, grep before read, progressive disclosure for memory, keep MEMORY.md concise, surgical <code>edit</code> over full rewrites, measure with <code>harness bench</code>. Targets: cold start &lt;15s, tokens &lt;50k, tool calls &lt;60, hook p99 &lt;100ms.</p>
     <h4>security-guard</h4>
     <p>Injection detection on external content, secret scanning, sandbox enforcement (bash allowlist + file boundaries), supply chain pinning. See <a href="#security">Security</a>.</p>
     <h4>memory-sync</h4>
@@ -602,10 +596,10 @@ Keep it focused. Put longer references in references/</code></pre>
       <tr><td><code>blocking</code></td><td>true = agent waits, false = runs in background</td></tr>
     </table>
     <h3>Performance</h3>
-    <p>Every instinct declares <code>timeout</code> and is measured by <code>harness bench --task hooks</code>. Blocking instincts over 500ms get flagged. Non-blocking should be p99 &lt;100ms. Keep scripts as shell where possible — no heavy Node startup.</p>
+    <p>Run <code>harness bench</code> to see the mean execution time of each hook.</p>
     <h3>Debugging</h3>
-    <pre><code>harness bench --task hooks --profile
-cat .harness/bench/profile.json | jq .hooks
+    <pre><code>harness bench
+cat .harness/bench.json | jq .hooks
 # per-hook
 bash -x instincts/pre-tool/guard.sh &lt;&lt;&lt; '{"tool":"Bash","command":"echo hi"}'
 echo $?</code></pre>
@@ -620,9 +614,9 @@ harness instinct enable research-first
     </div>
 
     <h2 id="memory">Memory</h2>
-    <p>Persistent context that compounds. The point is to go from a 180s cold start re-explaining your repo to ~13s hydrating a curated file.</p>
+    <p>Keep decisions and useful commands in your project’s <code>MEMORY.md</code> so another session can pick up the work.</p>
     <pre><code>memory/
-  MEMORY.md        # curated, always loaded, keep &lt;8k tokens (~2000 words)
+  MEMORY.md        # curated, always loaded, keep concise
   SOUL.md          # who the agent is
   USER.md          # who you are, preferences
   AGENTS.md        # also at repo root for tools that expect it
@@ -653,7 +647,7 @@ harness instinct enable research-first
 - cold start &lt;15s, tokens &lt;50k, etc.
 ## People
 - preferences</code></pre>
-    <p>Word count matters more than line count. Run <code>wc -w memory/MEMORY.md</code> and keep under ~2000 words (~8k tokens). Distill, don't append.</p>
+    <p>Use <code>harness cost MEMORY.md</code> to estimate the size of project memory before pruning.</p>
     <h3>SOUL.md / USER.md</h3>
     <pre><code># Soul
 You are Harness — fast, careful, evidence based. Measure before you claim.
@@ -673,20 +667,19 @@ TheElephantCoder. Prefers concise, factual, file:line refs. Builds in Rust, Pyth
     <ul>
       <li><strong>Start:</strong> <code>instincts/session-start/hydrate.sh</code> cats <code>MEMORY.md</code> + <code>tiers/hot.md</code>, maybe warm. Budget &lt;15s total.</li>
       <li><strong>During:</strong> agent appends raw notes to <code>sessions/&lt;date&gt;.md</code>.</li>
-      <li><strong>End:</strong> exit hook or <code>harness memory sync</code> distills sessions into <code>MEMORY.md</code>, prunes stale, adds ADRs if you weighed options.</li>
+      <li><strong>End:</strong> Save a short note with <code>harness memory sync "Use npm test for this project."</code></li>
     </ul>
     <pre><code>harness memory show
 harness memory edit     # opens $EDITOR
-harness memory prune --dry-run
 harness memory prune
-harness memory sync --auto
+harness memory sync "Run npm test before committing."
 # manually add a decision
 cat &gt; memory/decisions/ADR-004-tiers.md &lt;&lt;'EOF'
 # ADR-004: tiered memory
 ...
 EOF</code></pre>
     <h3>Sessions and decisions</h3>
-    <p>Sessions are raw and verbose, pruned after ~30 days via <code>harness memory prune</code>. Decisions are short ADRs when you considered 2+ approaches. Template:</p>
+    <p>Pruning archives overflow from the project’s MEMORY.md. Manage separate session files independently. Decisions are short ADRs when you considered 2+ approaches. Template:</p>
     <pre><code># ADR-003: adapter pattern
 Date: 2026-09-04
 Status: accepted
@@ -769,7 +762,7 @@ bash security/audit.sh --staged</code></pre>
       <li><strong>Plan</strong> — <code>research/plans/&lt;task&gt;.md</code> with approach, files to change, tests, risks, alternatives considered, rollback.</li>
       <li><strong>Approve</strong> — show plan, wait for ok. Small single-file edits may auto-approve via <code>auto-approve</code> instinct if configured.</li>
       <li><strong>Build + verify</strong> — implement, run tests, <code>harness bench --quick</code> + <code>harness security audit</code>.</li>
-      <li><strong>Remember</strong> — <code>harness memory sync</code> updates findings with what actually worked.</li>
+      <li><strong>Remember</strong> Save a short note with <code>harness memory sync "Use npm test for this project."</code></li>
     </ol>
     <p>The multi-file edit block is enforced by <code>instincts/research-first/enforce.sh</code>. It checks if a plan exists before allowing <code>Edit|Write</code> on &gt;2 files. Annoying at first, saves time later.</p>
     <h3>Findings template</h3>
@@ -795,7 +788,7 @@ Why this one.
 ## Plan sketch
 - files: [...]
 - tests: ...
-- bench: harness bench --task ...</code></pre>
+- bench: harness bench --quick</code></pre>
     <h3>Plans template</h3>
     <pre><code># Plan: add auth
 Research: research/findings/auth-system.md
@@ -905,9 +898,9 @@ harness doctor --fix</code></pre>
     <p>Both installation methods provide the <code>harness</code> command.</p>
     <pre><code>harness init [--harness &lt;name&gt;] [--auto] [--migrate]
 harness doctor [--fix] [--strict]
-harness bench [--harness &lt;n&gt;] [--task &lt;t&gt;] [--compare] [--quick] [--profile]
+harness bench [--compare] [--quick]
 harness skill &lt;add|list|remove|search|info|create|verify&gt; [name]
-harness memory &lt;sync|show|edit|prune&gt; [--dry-run] [--auto]
+harness memory &lt;sync|show|edit|prune&gt; [note]
 harness instinct &lt;list|enable|disable|create&gt; [name] [--event &lt;e&gt;]
 harness research &lt;query&gt; [--plan] [--evidence]
 harness security &lt;audit|scan|fix&gt; [--staged] [--dry-run]
@@ -919,9 +912,9 @@ harness --version</code></pre>
       <tr><th>command</th><th>what it does</th><th>example</th></tr>
       <tr><td><code>harness init</code></td><td>set up harness in current project, picker or <code>--auto</code> detect, <code>--migrate</code> doesn't overwrite</td><td><code>harness init --harness claude,opencode</code></td></tr>
       <tr><td><code>harness doctor</code></td><td>checks skills frontmatter, hook timeouts, memory size, adapter sync, secret scan</td><td><code>harness doctor --fix</code></td></tr>
-      <tr><td><code>harness bench</code></td><td>measures cold-start, tokens, tool-calls, hook overhead, fails CI on &gt;10% regression</td><td><code>harness bench --quick</code></td></tr>
+      <tr><td><code>harness bench</code></td><td>CLI startup, hook timings, estimated skill sizes and adapter checks</td><td><code>harness bench --compare</code></td></tr>
       <tr><td><code>harness skill</code></td><td>manage skills, <code>search</code> finds, <code>verify</code> checks sha, <code>create</code> scaffolds</td><td><code>harness skill add owner/repo</code></td></tr>
-      <tr><td><code>harness memory</code></td><td>show/edit/prune/sync persistent memory</td><td><code>harness memory sync --auto</code></td></tr>
+      <tr><td><code>harness memory</code></td><td>show/edit/prune/sync persistent memory</td><td><code>harness memory sync "Run npm test before committing."</code></td></tr>
       <tr><td><code>harness instinct</code></td><td>list/enable/disable hooks</td><td><code>harness instinct list</code></td></tr>
       <tr><td><code>harness research</code></td><td>create cached findings with citations</td><td><code>harness research "best vector DB"</code></td></tr>
       <tr><td><code>harness security</code></td><td>audit/scan/fix, <code>--staged</code> checks staged files</td><td><code>harness security scan --staged</code></td></tr>
@@ -945,11 +938,8 @@ harness --version</code></pre>
     <h3>bench flags</h3>
     <table>
       <tr><th>flag</th><th>what it does</th></tr>
-      <tr><td><code>--harness opencode</code></td><td>bench specific harness</td></tr>
-      <tr><td><code>--task cold-start</code></td><td>cold-start, tokens, hooks, etc.</td></tr>
-      <tr><td><code>--compare main</code></td><td>compare to branch</td></tr>
-      <tr><td><code>--quick</code></td><td>30s sanity, not full suite</td></tr>
-      <tr><td><code>--profile</code></td><td>write <code>.harness/bench/profile.json</code></td></tr>
+      <tr><td><code>--compare</code></td><td>Compare with the previous local run.</td></tr>
+      <tr><td><code>--quick</code></td><td>Run each hook once.</td></tr>
     </table>
     <h3>skill subcommands</h3>
     <table>
@@ -1008,86 +998,24 @@ bash instincts/post-edit/check.sh</code></pre>
     </div>
 
     <h2 id="performance">Performance</h2>
-    <p>Targets I try to hold. Measured on a 250k LOC TypeScript monorepo, M2 Max, 100 runs, node 20, harness 0.1.0. Bench code is <code>src/harness/bench.ts</code>. All numbers are p50 unless noted as p95/p99.</p>
-    <table>
-      <tr><th>metric</th><th>target</th><th>current</th><th>how</th></tr>
-      <tr><td>cold start</td><td>&lt;15s</td><td>~13.2s</td><td>memory hydration + lazy skills</td></tr>
-      <tr><td>tokens / task</td><td>&lt;50k</td><td>~48k</td><td>dedup + research cache + 8k MEMORY</td></tr>
-      <tr><td>tool calls / task</td><td>&lt;60</td><td>~51</td><td>batch + grep-first</td></tr>
-      <tr><td>hook p99</td><td>&lt;100ms</td><td>~87ms</td><td>shell, no heavy Node</td></tr>
-      <tr><td>memory hydration</td><td>&lt;50ms/tier</td><td>~12ms</td><td>tiered hot/warm/cold</td></tr>
-    </table>
-    <h3>How</h3>
-    <ul>
-      <li><strong>Cold start</strong> — tiered memory (hot always, warm on keyword, cold explicit), lazy skill loading, optional daemon pre-warm. Hot loads in tens of ms, warm in a couple hundred, total under a couple seconds. That's the 180s → 13s.</li>
-      <li><strong>Tokens</strong> — research cache reused, skill deduplication across harnesses, curated MEMORY.md under 8k instead of verbose logs. A cached finding is &lt;100ms vs 30-60s re-research.</li>
-      <li><strong>Tool calls</strong> — batch independent reads/greps per turn, grep before read, post-edit coalesced in 2s window. 40% fewer calls is mostly from not re-reading the same files.</li>
-      <li><strong>Hooks</strong> — shell where possible, declare timeout, measure with <code>harness bench --task hooks</code>. Heavy Node hooks blow the budget.</li>
-    </ul>
-    <h3>Running</h3>
-    <pre><code>harness bench --task cold-start --harness opencode
-harness bench --task tokens --compare main
-harness bench --task hooks --profile
-npm run bench  # full suite (tsx src/harness/bench.ts)
-# profile output
-cat .harness/bench/profile.json | jq .hooks
-# before/after for PR
-harness bench --compare main
-# quick in CI
-harness bench --quick</code></pre>
-    <p>CI in <code>.github/workflows/ci.yml</code> runs <code>harness bench --quick</code> and fails if it regresses &gt;~10%. See <code>docs/performance.md</code> for the bench harness.</p>
-    <h3>Profiling tips</h3>
-    <ul>
-      <li>Keep <code>MEMORY.md</code> under 8k — prune with <code>harness memory prune --dry-run</code>.</li>
-      <li>Prefer surgical <code>edit</code> over rewriting whole files.</li>
-      <li>Summarize long logs instead of pasting 500 lines as context.</li>
-      <li>Run <code>harness bench --profile --harness claude</code> and check <code>profile.json</code> for which hook is slow.</li>
-      <li>Disable unused skills — each skill that loads at boot adds tokens.</li>
-    </ul>
-    <h3>When to ignore regressions</h3>
-    <p>If you added a big skill that's worth the tokens, note it in the PR and bump the target in <code>docs/performance.md</code>. Don't hide a 20% regression without calling it out.</p>
+    <p>Reading an index can save opening files. Supplying extra context can also increase the tokens an agent sends on each turn. Measure the whole task, including failures.</p>
+    <p>In the first Wordbox trial, two models ran three tasks three times per setup. Mean token use with harness rose in four comparisons and fell in two. The bare agent passed 17 of 18 attempts and harness passed 15 of 18. These results describe that trial only.</p>
+    <p><a href="../benchmark.html">Explore the comparisons</a> or <a href="https://github.com/TheElephantCoder/agent-harness/blob/main/research/evidence/ab-results.jsonl">inspect the original attempts</a>.</p>
     <div class="pager">
       <a href="#api"><span>← Previous</span><strong>API reference</strong></a>
       <a href="#tuning"><span>Next →</span><strong>Tuning</strong></a>
     </div>
 
     <h2 id="benchmarking">Benchmarking</h2>
-    <p>Deep dive on the bench harness. This is how the numbers above are produced and how to run them on your machine.</p>
-    <h3>What it measures</h3>
-    <table>
-      <tr><th>task</th><th>what it does</th><th>output</th></tr>
-      <tr><td><code>cold-start</code></td><td>time to hydrate <code>MEMORY.md</code> + hot tier + lazy skills</td><td>seconds, p50/p95</td></tr>
-      <tr><td><code>tokens</code></td><td>tokens per task with and without cache</td><td>count, avg</td></tr>
-      <tr><td><code>tool-calls</code></td><td>tool calls per task</td><td>count, avg</td></tr>
-      <tr><td><code>hooks</code></td><td>per-hook latency, p50/p99</td><td>ms</td></tr>
-      <tr><td><code>memory</code></td><td>hydration per tier</td><td>ms/tier</td></tr>
-    </table>
-    <h3>Running</h3>
-    <pre><code>npm run bench                # full suite, 100 runs
-npm run bench -- --quick    # 10 runs, ~30s
-harness bench --task hooks --harness claude --profile
-harness bench --compare main
-harness bench --compare origin/main</code></pre>
-    <p>Bench code is in <code>src/harness/bench.ts</code> — it runs the harness in a loop and measures wall clock and token counts from the harness's own logs. It writes <code>.harness/bench/results.json</code> and <code>profile.json</code>.</p>
-    <h3>Interpreting results</h3>
-    <pre><code>{
-  "cold-start": {"p50": 13.2, "p95": 14.8, "target": 15},
-  "tokens": {"avg": 48000, "target": 50000},
-  "hooks": {"session-start": {"p50": 12, "p99": 87}}
-}</code></pre>
-    <p>If <code>p99</code> for a hook is over 100ms, that hook needs to be made non-blocking or faster. If cold start regresses, check <code>MEMORY.md</code> size — it's usually the culprit.</p>
-    <h3>CI integration</h3>
-    <pre><code># .github/workflows/ci.yml
-- run: harness bench --quick
-- run: harness bench --compare origin/main --threshold 10
-# fails if regresses &gt;10%</code></pre>
-    <h3>Repro tips</h3>
-    <ul>
-      <li>Run on a quiet machine, close other heavy tasks.</li>
-      <li>Use the same Node version as CI (20) for apples-to-apples.</li>
-      <li>Warm up once before measuring (<code>harness bench</code> does this automatically).</li>
-      <li>Commit your <code>MEMORY.md</code> before benching — dirty files affect cold start.</li>
-    </ul>
+    <h3>Measure CLI overhead</h3>
+    <p>Run from your project root. The default runs each hook three times. Use <code>--quick</code> for one run per hook. Both modes time CLI startup, estimate skill sizes and check adapters.</p>
+    <pre><code>harness bench
+# Change one thing, then compare with the last run
+harness bench --compare</code></pre>
+    <p>Every run replaces <code>.harness/bench.json</code>. The comparison uses the previous local result. Skill sizes assume about four characters per token.</p>
+    <h3>Measure agent tasks</h3>
+    <p>Use a fixed project revision, the same model, identical prompts and fresh sessions. Alternate between bare and initialized checkouts. Repeat each task at least three times per setup and keep failures. Record actual input and output tokens from the agent logs along with time, tool calls and pass counts.</p>
+    <p>Follow the <a href="https://github.com/TheElephantCoder/agent-harness/blob/main/docs/benchmarks.md#compare-on-your-own-project">full protocol</a>. To reproduce the original summary from a source checkout, run <code>python3 scripts/benchmark-summary.py</code>.</p>
     <div class="pager">
       <a href="#tuning"><span>← Previous</span><strong>Tuning</strong></a>
       <a href="#profiling"><span>Next →</span><strong>Profiling</strong></a>
@@ -1113,7 +1041,7 @@ git add -A && git commit -m "add harness"
 harness research "nextjs 15 caching"
 # edit src/app/page.tsx via agent -> plan required, then implements
 harness bench --quick
-harness memory sync</code></pre>
+harness memory sync "Run npm test before committing."</code></pre>
     <h3>Existing TypeScript monorepo</h3>
     <pre><code>cd existing-monorepo
 harness init --migrate
@@ -1144,7 +1072,7 @@ git commit -m "add nextjs skills"</code></pre>
     <p>What tends to work after using this daily for a bit.</p>
     <h3>Do</h3>
     <ul>
-      <li>Keep <code>MEMORY.md</code> under 8k tokens. Prune monthly with <code>harness memory prune</code>.</li>
+      <li>Keep <code>MEMORY.md</code> concise. Prune monthly with <code>harness memory prune</code>.</li>
       <li>Keep skills small and focused, &lt;4k tokens each. Put long refs in <code>references/</code>.</li>
       <li>Batch reads per turn, grep before read.</li>
       <li>Write findings with citations (<code>file:line</code> + URLs) so the next session trusts them.</li>
@@ -1181,7 +1109,7 @@ git diff .claude/settings.json  # review merge
 harness doctor --fix
 # fill memory
 vim memory/MEMORY.md
-harness memory sync</code></pre>
+harness memory sync "Run npm test before committing."</code></pre>
     <p><code>--migrate</code> merges hooks and instructions. Without it, existing configs may be overwritten. Always review with <code>git status</code> before committing.</p>
     <h3>Migrating from just AGENTS.md</h3>
     <p>If you already have <code>AGENTS.md</code>, <code>init --migrate</code> will keep it and add the harness scaffolding around it. Your existing instructions stay, harness just adds skills + hooks + memory.</p>
@@ -1222,8 +1150,8 @@ harness skill verify test-skill</code></pre>
     <pre><code>harness instinct create test-hook --event pre-tool
 # edit hook.json to short timeout
 echo '{"tool":"Edit","file_path":"test.ts"}' | bash instincts/test-hook/hook.sh; echo $?
-harness bench --task hooks --profile
-cat .harness/bench/profile.json | jq .hooks</code></pre>
+harness bench
+cat .harness/bench.json | jq .hooks</code></pre>
     <p>Test hooks in isolation with <code>bash -x</code> and a JSON stdin that mimics the harness's payload. Check exit codes: 0 pass, 2 block.</p>
     <h3>Testing adapters</h3>
     <pre><code>harness init --harness claude,opencode,cursor,codex --migrate
@@ -1249,14 +1177,13 @@ ls -la .claude/skills/ opencode.json .cursor/rules/
 harness doctor --fix
 harness doctor --strict  # CI mode</code></pre>
     <h3>Hook not firing</h3>
-    <p>Check <code>instincts/&lt;name&gt;/hook.json</code> timeout and matcher. Run <code>harness bench --task hooks</code>. Blocking hooks &gt;500ms get demoted. Test manually:</p>
+    <p>Check <code>instincts/&lt;name&gt;/hook.json</code> timeout and matcher. Run <code>harness bench</code>. Blocking hooks &gt;500ms get demoted. Test manually:</p>
     <pre><code>bash -x instincts/pre-tool/guard.sh &lt;&lt;&lt; '{"tool":"Bash","command":"echo hi"}'
 echo $?
 # 0 = pass, 2 = blocked
 bash -x instincts/research-first/enforce.sh &lt;&lt;&lt; '{"file_path":"a","file_path":"b","file_path":"c"}'</code></pre>
     <h3>Memory too big</h3>
-    <pre><code>wc -w memory/MEMORY.md  # keep &lt; ~2000 words (~8k tokens)
-harness memory prune --dry-run
+    <pre><code>harness cost MEMORY.md
 harness memory prune
 harness memory show | head</code></pre>
     <h3>Research block</h3>
@@ -1296,7 +1223,7 @@ echo "src/foo.ts — example hash, not a secret — expires: 2027-01-01 — appr
     <h3>Does it support Windows?</h3>
     <p>Hooks are shell scripts, so they need bash (Git Bash, WSL, or similar). The CLI itself is Node/Python and works anywhere.</p>
     <h3>How big should MEMORY.md be?</h3>
-    <p>Under ~2000 words (~8k tokens). If it's over, <code>harness memory prune</code> will cut it. Check with <code>wc -w memory/MEMORY.md</code>.</p>
+    <p>Pruning targets about 2,000 tokens in the project’s <code>MEMORY.md</code> and preserves a minimum number of lines. Check file size with <code>harness cost MEMORY.md</code>.</p>
     <h3>Can I share a skill privately?</h3>
     <p>Yes, put it in a private GitHub repo and <code>harness skill add owner/private-repo</code> with a token that has access. Or just copy the folder to <code>.harness/skills/</code>.</p>
     <div class="pager">
@@ -1322,7 +1249,7 @@ harness skill verify my-skill</code></pre>
     <h3>Adding an instinct</h3>
     <pre><code>harness instinct create my-instinct --event post-edit
 # edit instincts/my-instinct/hook.json + .sh
-harness bench --task hooks  # keep p99 &lt;100ms
+harness bench  # time each hook
 # test manually as above
 # disable if needed: harness instinct disable my-instinct</code></pre>
     <h3>Adding an adapter</h3>
@@ -1333,7 +1260,7 @@ harness doctor --fix
 # update README table and docs/adapters.md
 # add docs for the new harness in this site</code></pre>
     <h3>Performance PRs</h3>
-    <pre><code>harness bench --compare main  # before/after
+    <pre><code>harness bench --compare  # before/after
 # if it regresses &gt;~10%, call it out in PR description
 # CI runs harness bench --quick, keep it green
 # update docs/performance.md if you moved the target</code></pre>
@@ -1419,7 +1346,7 @@ harness bench --quick</code></pre>
       <tr><th>path</th><th>purpose</th><th>commit?</th><th>who creates it</th><th>lifecycle</th></tr>
       <tr><td><code>AGENTS.md</code></td><td>shared instructions for all harnesses, copied to each</td><td>yes</td><td>harness init</td><td>curated, keep tight</td></tr>
       <tr><td><code>.harness/config.json</code></td><td>pinned skill versions + harness list + memory limit + auto-approve</td><td>yes</td><td>harness init</td><td>updated via doctor</td></tr>
-      <tr><td><code>memory/MEMORY.md</code></td><td>curated long-term memory, &lt;8k tokens (~2000 words)</td><td>yes</td><td>init + memory sync</td><td>prune monthly</td></tr>
+      <tr><td><code>memory/MEMORY.md</code></td><td>curated long-term memory</td><td>yes</td><td>init + memory sync</td><td>prune monthly</td></tr>
       <tr><td><code>memory/SOUL.md</code></td><td>who the agent is, tone</td><td>yes</td><td>harness init</td><td>rarely changes</td></tr>
       <tr><td><code>memory/USER.md</code></td><td>who you are, preferences</td><td>yes</td><td>harness init</td><td>update when preferences change</td></tr>
       <tr><td><code>memory/sessions/*.md</code></td><td>raw per-session logs, verbose, timestamped</td><td>no (pruned ~30d)</td><td>session-end hook</td><td>auto-pruned</td></tr>
@@ -1495,7 +1422,7 @@ harness memory show  # cat, no editor needed</code></pre>
     <p>In CI (GitHub Actions sets <code>CI=true</code> automatically), harness changes behavior slightly:</p>
     <ul>
       <li><code>harness doctor --fix</code> will fail instead of trying to prompt you for input. Use <code>--strict</code> in CI so drift fails the build.</li>
-      <li><code>harness bench</code> runs non-interactive and writes <code>.harness/bench/results.json</code> without trying to open a browser.</li>
+      <li><code>harness bench</code> runs non-interactive and writes <code>.harness/bench.json</code> without trying to open a browser.</li>
       <li>Auto-approve instinct is disabled in CI even if configured.</li>
     </ul>
     <pre><code># .github/workflows/ci.yml
@@ -1729,8 +1656,8 @@ fi
   "blocking": false
 }</code></pre>
     <h3>Debugging instincts</h3>
-    <pre><code>harness bench --task hooks --profile
-cat .harness/bench/profile.json | jq .hooks
+    <pre><code>harness bench
+cat .harness/bench.json | jq .hooks
 # per-hook manual test — pipe the JSON the harness would send
 bash -x instincts/pre-tool/guard.sh &lt;&lt;&lt; '{"tool":"Bash","command":"echo hi"}'
 echo $?  # 0 pass, 2 block
@@ -1762,7 +1689,7 @@ Project: agent-harness TS + Python shim, 0.1.0, MIT
 Stack: Node 20, vitest, prettier, eslint, ruff, python 3.9, brew
 Conventions: commits feat:/fix:/docs:/perf:, file:line refs, no superlatives, verify via exec
 Gotchas: opencode.json at root not .opencode/, .claude/settings.json not .claude.json, .cursor/rules/*.mdc needs alwaysApply
-Perf targets: cold start &lt;15s (~13.2s), tokens &lt;50k (~48k), hook p99 &lt;100ms
+Local checks: harness doctor and harness bench --quick
 People: TheElephantCoder, prefers concise, factual, measure before claim
 Structure: skills/ instincts/ memory/ security/ research/ adapters/ Formula/ src/harness/</code></pre>
     <p>Hot is the 80% context that every task needs. Keep it under 2k tokens so it loads in &lt;50ms. It should fit on one screen.</p>
@@ -1779,19 +1706,13 @@ Check the current build with harness --version.</code></pre>
   2024-retro.md
   legacy-migration-notes.md
   archived-findings/</code></pre>
-    <h3>Pruning strategies — keep it under 8k</h3>
-    <pre><code>wc -w memory/MEMORY.md  # keep &lt; ~2000 words (~8k tokens)
-wc -l memory/MEMORY.md
-harness memory prune --dry-run  # shows what would be removed, grouped by age
-harness memory prune             # keeps recent + decisions, drops stale sessions
-# manual pruning:
-# - keep Project/Conventions/Gotchas/Perf targets — these are timeless
-# - keep recent Decisions (last 5 ADRs)
-# - drop old Decisions that are now code (e.g. ADR implemented and merged, no longer a decision)
-# - summarize Gotchas that are now fixed (move to cold or delete)
-# - compress People section to one line per person</code></pre>
+    <h3>Pruning project memory</h3>
+    <p>Inspect the size of your project notes, then archive overflow. The default budget is about 2,000 tokens. The first ten lines are retained even if they exceed the budget.</p>
+    <pre><code>harness cost MEMORY.md
+harness memory prune
+harness memory show</code></pre>
     <h3>ADRs vs sessions — when to write which</h3>
-    <p>Sessions are raw and verbose, pruned after ~30 days via <code>harness memory prune</code>. They're the log. Decisions are short ADRs when you considered 2+ approaches and picked one. They're the distilled knowledge. If you spent time choosing between 2+ approaches, write an ADR. If it was straightforward (fix typo), just let sessions prune. Template:</p>
+    <p>Pruning archives overflow from the project’s MEMORY.md. Manage separate session files independently. They're the log. Decisions are short ADRs when you considered 2+ approaches and picked one. They're the distilled knowledge. If you spent time choosing between 2+ approaches, write an ADR. If it was straightforward (fix typo), just let sessions prune. Template:</p>
     <pre><code># ADR-005: tiered memory
 Date: 2026-09-04
 Status: accepted
@@ -1875,7 +1796,7 @@ src/fixtures/high-entropy.json — contains SHA256 hashes for tests — expires:
 
 
     <h2 id="templates">Research templates deep dive</h2>
-    <p>Templates are in <code>research/template.md</code>. Copy it for each new finding or plan. The finding informs the plan, the plan gates the edit. Keep them short — findings under 8k tokens so they can be loaded as context without blowing the window. Plans under 4k. This is the deep dive on how to fill them well.</p>
+    <p>Templates are in <code>research/template.md</code>. Copy it for each new finding or plan. The finding informs the plan, the plan gates the edit. Keep them short — findings concise so they can be loaded as context without blowing the window. Plans under 4k. This is the deep dive on how to fill them well.</p>
     <h3>Findings template — the 7 parts</h3>
     <pre><code># Findings: &lt;topic&gt; — one line slug, e.g. nextjs-15-caching
 Date: 2026-09-04
@@ -1905,7 +1826,7 @@ Why this one — cite evidence, not opinion. A is recommended because repro show
 ## Plan sketch
 - files: [src/app/api/auth/route.ts, tests/auth.test.ts]
 - tests: unit for jwt, e2e for route
-- bench: harness bench --task cold-start
+- bench: harness bench --quick
 ## Open questions
 - what we still don't know, if any</code></pre>
     <h3>Plans template — the 8 parts</h3>
@@ -1940,7 +1861,7 @@ Checklist:
     <h3>Tips for good templates</h3>
     <ul>
       <li>One finding per topic, one plan per task. Don't bundle 3 features into one plan — it makes approval hard.</li>
-      <li>Keep findings under 8k tokens so they can be loaded as context without blowing the window. Put long logs in <code>evidence/</code>.</li>
+      <li>Keep findings concise so they can be loaded as context without blowing the window. Put long logs in <code>evidence/</code>.</li>
       <li>Findings are cheap to write (10-15 min), rework is expensive (hours). Write the finding before the plan, always.</li>
       <li>Copy the template, don't write from scratch — it reminds you to cite and consider alternatives.</li>
     </ul>
@@ -2094,8 +2015,8 @@ awk 'NR==1 && /^---/{p=1} p; END{print "alwaysApply: false"}' "$src" > "$dest"</
     <h3>Ordering and independence</h3>
     <p>Hooks for the same event run in the order they appear in the generated config, which is alphabetical from <code>instincts/*/hook.json</code> (session-start, pre-tool, research-first, etc.). Keep them independent so order doesn't matter — don't make <code>post-edit</code> depend on <code>pre-tool</code> having set a file. If you need ordering, merge them into one hook.</p>
     <h3>Testing the lifecycle end to end</h3>
-    <pre><code>harness bench --task hooks --profile
-cat .harness/bench/profile.json | jq .hooks
+    <pre><code>harness bench
+cat .harness/bench.json | jq .hooks
 # per-hook manual, pipe the JSON the harness would send
 bash -x instincts/session-start/hydrate.sh
 bash -x instincts/pre-tool/guard.sh &lt;&lt;&lt; '{"tool":"Bash","command":"echo hi"}'; echo $?
@@ -2201,8 +2122,7 @@ desc=$(grep -m1 "^description:" "$src" | cut -d: -f2- | xargs)
     <ul>
       <li>Split large <code>MEMORY.md</code> into tiers — move tool-specific notes (e.g. brew, docker, deploy) to <code>warm.md</code> with a keyword trigger like <code>brew</code>. That way <code>warm.md</code> only loads when the prompt contains "brew", saving ~4k tokens otherwise. Hot stays under 2k, warm under 4k.</li>
       <li>Prune <code>decisions/</code> — keep only ADRs that are still relevant (last 5), archive the rest to <code>tiers/cold/</code> or delete if the decision is now code. An ADR for a choice you already implemented and merged is just history.</li>
-      <li>Measure with <code>wc -w memory/MEMORY.md</code> (keep &lt;2000 words) and <code>harness bench --task memory</code> (&lt;50ms/tier). If hot is &gt;3000 words, split it.</li>
-      <li>Use <code>harness memory prune --dry-run</code> to see what would be removed before committing. It shows grouped by age and tier.</li>
+      <li>Use <code>harness cost MEMORY.md</code> to estimate file size. Pruning writes overflow to <code>MEMORY.archive.md</code>.</li>
       <li>Don't put code snippets in MEMORY.md — put them in <code>research/findings/</code> or <code>references/</code> and cite.</li>
     </ul>
     <h3>Skills tuning — disable what you don't use</h3>
@@ -2248,50 +2168,10 @@ git add -A && git commit -m "prune stale findings"</code></pre>
 
 
     <h2 id="profiling">Profiling guide</h2>
-    <p>How to find what's slow when harness feels laggy or tokens are high. This is the companion to <a href="#benchmarking">Benchmarking</a> — benchmarking measures, profiling tells you why.</p>
-    <h3>Bench with profile — the main tool</h3>
-    <pre><code>harness bench --profile --harness claude
-cat .harness/bench/profile.json | jq
-# example output
-{
-  "cold-start": {"p50": 13.2, "p95": 14.8, "target": 15, "samples": 100},
-  "tokens": {"avg": 48000, "p50": 47000, "target": 50000},
-  "hooks": {
-    "session-start": {"p50": 12, "p99": 87, "samples": 100, "timeout": 15000},
-    "pre-tool": {"p50": 8, "p99": 22, "samples": 200, "timeout": 5000},
-    "post-edit": {"p50": 120, "p99": 420, "samples": 80, "timeout": 5000},
-    "research-first": {"p50": 4, "p99": 9, "samples": 50, "timeout": 2000}
-  },
-  "memory": {"hot": 8, "warm": 45, "cold": 0, "total": 53},
-  "tokens": {"avg": 48000, "target": 50000}
-}</code></pre>
-    <p>Look at <code>p99</code> for hooks — p50 can be fine while p99 is blown. <code>post-edit</code> at p99 420ms in the example is over budget (100ms) — that's the one to fix.</p>
-    <h3>What to fix by symptom — table</h3>
-    <table>
-      <tr><th>symptom</th><th>likely cause</th><th>fix</th><th>how to verify</th></tr>
-      <tr><td>hook p99 &gt;100ms (often post-edit)</td><td>Node startup via <code>npx</code>, or running <code>tsc</code> in hook</td><td>rewrite as shell, call binary directly (<code>./node_modules/.bin/prettier</code>), or make non-blocking</td><td><code>harness bench --task hooks</code> again, p99 should drop</td></tr>
-      <tr><td>cold start &gt;15s or &gt;2s just for memory</td><td>MEMORY.md too big (&gt;8k) or many skills at boot</td><td>prune MEMORY to &lt;8k, split to tiers, make skills on-demand</td><td><code>wc -w memory/MEMORY.md</code> and <code>harness bench --task memory</code></td></tr>
-      <tr><td>tokens high (e.g. &gt;60k)</td><td>verbose logs pasted as context, or findings not cached so agent re-researches</td><td>summarize logs, reuse findings, keep MEMORY small</td><td><code>harness bench --task tokens --compare main</code></td></tr>
-      <tr><td>tool calls high (e.g. &gt;70)</td><td>not batching reads, or reading whole directories</td><td>enforce batch in AGENTS.md, check performance skill is enabled</td><td><code>harness bench --task tool-calls</code></td></tr>
-      <tr><td>bench variance high (p95 far from p50)</td><td>machine was busy, or hook sometimes hits network</td><td>close other apps, make hooks not hit network</td><td>run 3 times, check stddev</td></tr>
-    </table>
-    <h3>Manual profiling per hook — when bench isn't enough</h3>
-    <pre><code>time bash instincts/session-start/hydrate.sh
-# should be &lt;50ms for hot, &lt;200ms for warm
-time bash instincts/pre-tool/guard.sh &lt;&lt;&lt; '{"tool":"Bash","command":"echo hi"}' 2>&1 | head
-time bash instincts/pre-tool/guard.sh &lt;&lt;&lt; '{"tool":"Bash","command":"curl http://example.com"}' 2>&1 | head
-time bash instincts/post-edit/check.sh 2>&1 | head
-time bash instincts/research-first/enforce.sh &lt;&lt;&lt; '{"file_path":"a.ts"}'
-# add set -x to hook to see where time goes
-bash -x instincts/post-edit/check.sh 2>&1 | head -20
-bash -x instincts/pre-tool/guard.sh &lt;&lt;&lt; '{"tool":"Edit","file_path":"test.ts"}' 2>&1 | tail
-# for TS hooks or CLI
-time node src/harness/cli.ts doctor --strict
-time python3 src/harness/cli.py doctor --fix</code></pre>
-    <h3>When to profile</h3>
-    <p>Profile when you add a new skill or instinct, when you notice the agent feels slower than before, or when bench shows a regression. Add <code>harness bench --quick</code> to your PR checklist so regressions are caught before merge, not after. Keep a bench log in <code>research/evidence/</code> if you want to track over time.</p>
-    <h3>Flamegraphs (if you really need it)</h3>
-    <p>For Node hooks, you can use <code>node --inspect</code> or <code>clinic</code>, but it's rarely needed — shell hooks are simple enough that <code>time</code> and <code>bash -x</code> are usually enough. Keep hooks shell-first to avoid needing Node profiling at all.</p>
+    <p>Run <code>harness bench</code> and inspect the mean times for each hook. For large changes, repeat the test under similar load. Check the underlying command directly if one hook dominates.</p>
+    <pre><code>harness bench --compare
+cat .harness/bench.json</code></pre>
+    <p>For task costs, compare the agent logs. Check which files were opened repeatedly, how much tool output was included and whether each attempt passed the same checks.</p>
     <div class="pager">
       <a href="#benchmarking"><span>← Previous</span><strong>Benchmarking</strong></a>
       <a href="#brew"><span>Next →</span><strong>Legacy packages</strong></a>
@@ -2312,17 +2192,10 @@ jobs:
         with: { node-version: 20 }
       - uses: actions/setup-python@v5
         with: { python-version: "3.11" }
-      - run: npm ci || npm install
-      - run: npx tsc --noEmit
-      - run: python -m pip install -e ".[dev]" || pip install -e .
-      - run: ./security/audit.sh
-      - run: node src/harness/cli.ts doctor --strict
-      - run: node src/harness/cli.ts bench --quick
-      # or if harness is installed globally in CI
-      - run: harness doctor --strict
-      - run: harness bench --quick
-      # optional: bench compare
-      - run: harness bench --compare origin/main --threshold 10</code></pre>
+      - run: npm ci
+      - run: npm run build
+      - run: node dist/harness/cli.js doctor --strict
+      - run: node dist/harness/cli.js bench --quick</code></pre>
     <h3>Strict mode — the key difference for CI</h3>
     <p><code>harness doctor --fix</code> is for local dev — it fixes drift in place, overwriting generated files. <code>--strict</code> is for CI — it fails with exit 1 on any drift instead of fixing, so a PR that changed a skill without updating transpiled copies fails. Locally, developers run <code>--fix</code> and commit the result; in CI you run <code>--strict</code> to enforce they did.</p>
     <pre><code># locally, after editing a skill
@@ -2348,19 +2221,8 @@ jobs:
       - run: harness security audit --staged  # same via CLI
       - run: harness doctor --strict</code></pre>
     <p>Security audit runs on every push, PR, and weekly on Monday. It checks for secrets, private IPs, and allowlist violations. Don't add <code>allowlist.txt</code> entries without a reason and expiry.</p>
-    <h3>Bench in CI — catching regressions</h3>
-    <pre><code># fail if bench regresses &gt;10% vs main
-- run: harness bench --quick
-- run: harness bench --compare origin/main --threshold 10
-# profile on demand, upload as artifact
-- run: harness bench --profile --harness claude
-- run: cat .harness/bench/profile.json | jq .hooks
-- uses: actions/upload-artifact@v4
-  with:
-    name: bench-profile
-    path: .harness/bench/profile.json
-# adjust threshold per repo — small repos can use 10, large monorepos maybe 15</code></pre>
-    <p>Store bench results as artifacts if you want to track over time. The harness bench writes <code>.harness/bench/results.json</code> and <code>profile.json</code> — upload them and compare across runs. For PRs, <code>bench --compare</code> is the gate.</p>
+    <h3>Bench in CI</h3>
+    <p>Run <code>harness bench --quick</code> for a smoke test. Save <code>.harness/bench.json</code> as an artifact to inspect timings across runs.</p>
     <h3>CI for docs site</h3>
     <p>The docs site is on <code>gh-pages</code> branch, root. It deploys automatically when you push to <code>gh-pages</code>. No build step — it's static HTML + CSS. To test locally, just open <code>index.html</code> in a browser or <code>python3 -m http.server 8000</code> in the <code>gh-pages</code> checkout.</p>
     <div class="pager">
@@ -2374,7 +2236,7 @@ jobs:
     <h3>Pre-deploy checks harness helps with — the checklist</h3>
     <pre><code>harness doctor --strict  # no drift between source and generated, fail if so
 harness security audit   # no secrets in the image or env
-harness bench --quick    # no perf regression vs main
+harness bench --quick    # local budget checks
 npm test || pytest       # your tests, not harness's
 npm run build            # ensure it builds before you deploy
 # then deploy with your normal tool
@@ -2390,7 +2252,7 @@ git push origin main  # if you deploy on push via GitHub Actions</code></pre>
       <li><strong>Research findings ensure you're deploying the right approach</strong>, not a guessed one that breaks in prod. A finding like <code>nextjs-15-caching.md</code> ensures you use <code>noStore()</code> for auth routes before you ship.</li>
       <li><strong>Security audit blocks secrets before they reach the Docker image</strong> or Vercel env. It's cheaper to block at PR time than to rotate a leaked key after deploy.</li>
       <li><strong>Memory ensures the agent that helps with deploy scripts remembers your infra</strong> (e.g. "deploy to Vercel prod, not preview", "Docker image is my-app, not my-app-dev"). Put that in <code>memory/MEMORY.md</code> so the agent doesn't guess.</li>
-      <li><strong>Bench ensures you don't ship a perf regression</strong> that makes cold start 30s again.</li>
+      <li><strong>Bench checks local budgets</strong> for CLI startup and estimated skill size.</li>
     </ul>
     <h3>What it doesn't do and what to use instead</h3>
     <p>It doesn't manage infra, env vars, secrets at runtime, or release channels. Use your normal deploy tool for that:</p>
@@ -2665,7 +2527,7 @@ THE SOFTWARE.</code></pre>
       <tr><td>findings</td><td>Cached research in <code>research/findings/&lt;topic&gt;.md</code> with citations.</td></tr>
       <tr><td>plans</td><td>Implementation plan in <code>research/plans/&lt;task&gt;.md</code> awaiting approval.</td></tr>
       <tr><td>doctor</td><td><code>harness doctor</code> — checks skills, hooks, memory, adapters, security.</td></tr>
-      <tr><td>bench</td><td><code>harness bench</code> — measures cold start, tokens, tool calls, hook latency.</td></tr>
+      <tr><td>bench</td><td>Local startup and hook timings, estimated skill sizes and adapter checks.</td></tr>
     </table>
     <p class="muted small" style="margin-top:18px">That’s it. If something’s missing or confusing, open an issue with what you expected to find and where you looked.</p>
     <div class="pager">

@@ -98,19 +98,13 @@ a{color:inherit}
 .copy:hover{filter:brightness(1.15)}
 .sub{color:var(--muted);font-size:13px;margin-top:10px}
 .sub code{font-family:ui-monospace,monospace;background:var(--code);color:var(--code-fg);padding:2px 6px;border-radius:6px;border:1px solid var(--line)}
-.stats{border-bottom:1px solid var(--line);background:var(--card)}
-.stats-grid{display:grid;grid-template-columns:repeat(4,1fr);gap:0}
-.stats-grid div{padding:22px;border-right:1px solid var(--line)}
-.stats-grid div:last-child{border:0}
-.stats-grid strong{display:block;font-size:22px;letter-spacing:-.02em}
-.stats-grid span{color:var(--muted);font-size:13px}
 .features{padding:36px 0}
 .grid5{display:grid;grid-template-columns:repeat(3,1fr);gap:16px}
 .grid5 .card:nth-child(4), .grid5 .card:nth-child(5){grid-column:span 1}
 @media (max-width:1100px){.compat-grid{grid-template-columns:repeat(3,1fr)}}
-@media (max-width:900px){.grid5{grid-template-columns:1fr} .stats-grid{grid-template-columns:repeat(2,1fr)} .blob{width:520px;height:420px;right:-80px;top:-80px;opacity:.4}}
-@media (max-width:700px){.compat-grid{grid-template-columns:1fr 1fr} .stats-grid div{padding:16px} .features{padding:24px 0}}
-@media (max-width:520px){.stats-grid{grid-template-columns:1fr} .stats-grid div{border-right:0;border-bottom:1px solid var(--line)} .stats-grid div:last-child{border-bottom:0} .compat-grid{grid-template-columns:1fr} .card{padding:16px}}
+@media (max-width:900px){.grid5{grid-template-columns:1fr} .blob{width:520px;height:420px;right:-80px;top:-80px;opacity:.4}}
+@media (max-width:700px){.compat-grid{grid-template-columns:1fr 1fr} .features{padding:24px 0}}
+@media (max-width:520px){.compat-grid{grid-template-columns:1fr} .card{padding:16px}}
 .card{background:var(--card);border:1px solid var(--line);border-radius:var(--radius);padding:18px}
 .card h3{margin:0 0 8px;font-size:15px;letter-spacing:-.01em}
 .card p{margin:0;color:var(--fg);opacity:.85;line-height:1.6;font-size:14px}
@@ -154,10 +148,6 @@ pre code{font-family:ui-monospace, SFMono-Regular, Menlo, monospace;font-size:13
 .foot-inner{display:flex;justify-content:space-between;gap:16px;flex-wrap:wrap}
 @media (max-width:600px){.install code{font-size:12px} .install{padding:10px 12px} .copy{padding:8px 12px;min-height:36px} .foot-inner{flex-direction:column;gap:8px} .two-col{gap:20px} .flow ol{padding-left:16px}}
 
-.asterisk{color:var(--muted);text-decoration:none;margin-left:2px;font-size:.8em}
-.asterisk:hover{color:var(--fg)}
-.perf-note{border-top:1px solid var(--line);padding:18px 0 6px;scroll-margin-bottom:24px}
-.perf-note p{margin:0}
 @media (prefers-reduced-motion: no-preference){
   html{scroll-behavior:smooth}
 }
