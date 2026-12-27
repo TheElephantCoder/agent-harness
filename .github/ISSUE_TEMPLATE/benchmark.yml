@@ -8,7 +8,7 @@ body:
       value: |
         Thanks for measuring. Please run both arms (bare repo vs harness) on the same
         model and tasks, 3 reps each, and paste the numbers. Method reference:
-        `research/plans/ab-perf.md`. Raw rows (JSONL) beat screenshots.
+        [comparison protocol](https://github.com/TheElephantCoder/agent-harness/blob/main/docs/benchmarks.md#compare-on-your-own-project). Raw rows (JSONL) beat screenshots.
   - type: input
     id: model
     attributes:

@@ -5,12 +5,12 @@
 Every one-shot command is already at the spawn floor; exceedance over
 an interleaved `node -e 'process.exit(0)'` measurement:
 
-| command | floor | total | our code |
-|---|---|---|---|
-| version | ~58-75ms (load-dependent) | 82ms | ~7ms |
-| status | same | ~97ms | ~22ms |
-| doctor | same | ~100-115ms | ~39ms |
-| bench --quick | same | ~430ms | n/a |
+| command       | floor                     | total      | our code |
+| ------------- | ------------------------- | ---------- | -------- |
+| version       | ~58-75ms (load-dependent) | 82ms       | ~7ms     |
+| status        | same                      | ~97ms      | ~22ms    |
+| doctor        | same                      | ~100-115ms | ~39ms    |
+| bench --quick | same                      | ~430ms     | n/a      |
 
 The doctor exceedance is four ~7ms spawns (pgrep, curl, rev-parse,
 diff) plus file reads. Two round-3 candidates were measured and
@@ -36,28 +36,12 @@ design on a working machine whose managed files were intentionally
 edited (MEMORY.md, MAP.md, adapter steerings); a pristine checkout is
 rc 0.
 
-Targets I try to keep, from my own setup (250k LOC TS monorepo, M2 Max).
-Independent A/B numbers on other models and hardware live on the site
-Benchmark tab, raw rows in `benchmarks.md`.
+## Interpreting results
 
-Verified regardless of model (deterministic, in `benchmarks.md` under
-"Model-independent ratios"): `optimize` shrinks overgrown memory 3-11x to
-budget, the repo index compresses orientation 13.5x vs reading everything,
-policy hooks run in milliseconds.
-
-- cold start <15s (currently ~13s, was ~180s)
-- tokens per task <50k (around 48k)
-- tool calls per task <60 (around 51)
-- hook p99 <100ms (around 87ms)
-- memory hydration <50ms per tier (around 12ms)
-
-## How
-
-**Cold start**: memory is tiered. Hot always, warm on keyword, cold only if you ask. Skills load on trigger, not at boot. Optional daemon keeps things warm.
-
-**Tokens**: research cache in `research/findings/` gets reused, skills are deduplicated across harnesses, `MEMORY.md` is curated and stays small.
-
-**Tool calls**: batch reads and greps in the same turn, grep before read, post-edit hooks are batched in a small window.
+A smaller file can cost fewer tokens to read. It does not tell you how many
+files an agent will open or how many turns it will take. In the Megabox
+fixture the index was 10,979 bytes for 148,267 bytes of source. Task-level
+token use varied in both directions. See the [comparison tables and method](benchmarks.md).
 
 ## Benchmarking
 
@@ -68,7 +52,7 @@ harness bench --compare   # diff against .harness/bench.json (first run saves it
 npm run bench             # same as harness bench --quick, via the built CLI
 ```
 
-Bench measures cold start (CLI spawn), each hook script executed and timed, per-skill `~tokens`, and adapter validation. CI runs `bench --quick` and fails on budget misses. Token counts are estimates (~4 chars each).
+Bench measures cold start (CLI spawn), each hook script executed and timed, per-skill `~tokens`, and adapter validation. CI runs `bench --quick` and fails on budget misses. Each run replaces the local baseline. Skill sizes use an estimate of four characters per token. Agent task usage must come from the model or driver logs.
 
 ## Local-model RAM (Ollama)
 
@@ -125,8 +109,7 @@ reads are free tools). Raw rows in
 
 No 60% claim: the measured range is 0-51% depending on baseline
 discipline, and the mechanisms already shipped explain all of it, so
-no product change came out of this. Claim "halves session CPU on
-multi-file search tasks", not more.
+no product change came out of this.
 
 ## Reproducing on another machine (M5, Linux, etc.)
 
@@ -141,8 +124,7 @@ python3 research/bench-local.py --models qwen2.5-coder:1.5b --reps 2
 ```
 
 Compare per-task CPU (sum `cpu_s` over each model's rep) bare vs
-harness. Expect the *ratio* (~half) to hold across machines while
-absolute times fall with memory bandwidth; re-run the thread sweep
+harness. Report the ratio you observe on your machine. Re-run the thread sweep
 (`num_thread` 0/2/4/6/8/10, fixed prompt, compare `eval` ms/token) if
 the new chip has meaningfully different core counts, since the
 GPU-bound finding that made threads irrelevant here may not transfer.

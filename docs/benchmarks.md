@@ -1,5 +1,31 @@
 # A/B benchmark evidence
 
+## Run 1 on Wordbox
+
+Mean token use with harness was higher in 4 of 6 comparisons and lower in 2.
+
+| Model                      | Task | Bare tokens | Harness tokens | Change | Passed (bare → harness) |
+| -------------------------- | ---- | ----------: | -------------: | -----: | ----------------------- |
+| kimi-k3                    | T1   |      37,530 |         50,708 | +35.1% | 3/3 → 3/3               |
+| kimi-k3                    | T2   |      41,835 |         46,569 | +11.3% | 3/3 → 3/3               |
+| kimi-k3                    | T3   |      45,986 |         57,584 | +25.2% | 3/3 → 3/3               |
+| nemotron-3-super-120b-a12b | T1   |      69,817 |         63,713 |  -8.7% | 2/3 → 0/3               |
+| nemotron-3-super-120b-a12b | T2   |     113,059 |        134,254 | +18.7% | 3/3 → 3/3               |
+| nemotron-3-super-120b-a12b | T3   |     183,193 |         97,190 | -46.9% | 3/3 → 3/3               |
+
+Each value is the mean input plus output tokens per attempt, including failed
+attempts. Changes use unrounded means relative to bare. T1 is orientation, T2
+adds a feature and T3 fixes a bug. The Nemotron T1 decrease came with no
+passing harness attempts. On T3 both setups passed all three attempts.
+Across all tasks, bare passed 17/18 and harness passed 15/18. Mean tool calls
+rose in three comparisons and fell in three. The sample is too small to
+predict savings on another project.
+
+Recompute the table from the [36 raw rows](../research/evidence/ab-results.jsonl)
+with `python3 scripts/benchmark-summary.py`. This uses only the Python standard
+library. Later experiments changed the model, grader, prompts or context
+and are reported separately.
+
 36 runs: 2 models x 3 tasks x 2 arms x 3 reps. Driver `opencode run --format json`.
 Hardware: Apple M4 Mac mini with 16 GB memory (not overclocked).
 Raw rows: `research/evidence/ab-results.jsonl` (committed alongside this doc).
@@ -65,8 +91,8 @@ nemotron-3-super-120b:
 - T3 bare: 75 [30-99], 124790 [89270-193722], 12.7, 3/3
 - T3 harness: 37 [14-65], 86186 [51501-110465], 10.0, 2/3 (one 14s fast fail)
 
-Run-2 scorecard on tokens: 3 nemotron wins, 2 kimi ties (+3%, +6%),
-1 kimi loss (T1 +41%, thoroughness behavior above). Raw run-2 rows:
+Run-2 scorecard on tokens: lower for all three Nemotron tasks and higher for
+all three Kimi tasks (+41%, +3%, +6%). Nemotron T3 also had a fast failure. Raw run-2 rows:
 `research/evidence/ab-results-run2.jsonl` (36 cells; one kimi T1-bare cell
 retried after a provider-side stall killed the first attempt, kept row used).
 
@@ -95,8 +121,7 @@ failures stay published.
 ## Run 4: nemotron with v3 T1 wording (16/18)
 
 T1 gained one line ("name both implementation files and quote the exact
-full output"). Full fresh 18-cell rerun, both arms. Token deltas all fell
-inside noise (+8%, -6%, +9%). T1 still misses once per arm: the model answers
+full output"). Full fresh 18-cell rerun, both arms. Mean token changes were small in this sample (+8%, -6%, +9%). T1 still misses once per arm: the model answers
 thinly ~1/3 of the time no matter the arm, grader, or wording, across three
 datasets now. Raw rows: `research/evidence/ab-results-run4.jsonl`.
 
@@ -135,7 +160,7 @@ matrix below. Raw rows: `research/evidence/ab-smoke.jsonl`.
 Tokens: T1 +29% harness, T2 -41% (flake-aided), T3 +14%. Raw rows:
 `research/evidence/ab-results-glimmer.jsonl`. No model has yet gone 18/18
 with a sub-noise token delta on every cell; kimi-k3 is the only 18/18 driver
-(twice), nemotron tops out at 16/18 across three datasets.
+(twice), nemotron tops out at 16/18 across four Wordbox runs.
 
 ## Megabox bed (200 files, generator committed)
 
@@ -190,8 +215,7 @@ micro-costs, not behavior:
   10,979 bytes (~2.7k tokens). **13.5x.** Framing: locating _where_ things
   live costs one index read instead of up to a full read-through. Comprehension
   still costs reading the files themselves.
-- Memory prune scaling (`optimize`, budget 2k tokens, overflow archived,
-  nothing deleted): 5.3k -> 1.9k (2.8x), 7.2k -> 2.0k (3.6x),
+- Memory prune scaling (`optimize`, budget 2k tokens, overflow archived in these fixtures): 5.3k -> 1.9k (2.8x), 7.2k -> 2.0k (3.6x),
   21.9k -> 2.0k (11x). Under-budget files untouched (1.8k fixture: no-op).
 - Hook fast-paths (550 timed executions): guard ~5ms, hydrate ~7ms,
   enforce p99 45.7ms, post-edit check ~300ms in JS repos (npx startup).
@@ -217,22 +241,21 @@ nemotron-3-super-120b:
 One honest bright spot inside it: harness went 3/3 on T2 where bare went
 2/3. Robustness, not efficiency, and n=1 either way.
 
-## Verdict vs published claims (180s to 13s, -65% tokens, -40% calls)
+## Compare on your own project
 
-Not reproduced. Wall time: tied within variance in 4 of 6 cells; one cell each
-way outside it (T3/nemotron -55% for harness, T3/kimi +23% against).
-Tokens: harness arm used MORE in 5 of 6 cells (+11% to +35%); one cell -47%
-(T3/nemotron). Tool calls: similar or higher in 5 of 6; one cell lower
-(T3/nemotron, 11.3 vs 21.7). T1/nemotron-harness went 0/3 on the keyword grader
-(fast terse answers missed exact strings; grader brittleness, same grader both arms).
+1. Pick a fixed commit and tasks with explicit pass criteria. Reserve a fresh
+   checkout and a new agent session for each attempt.
+2. Keep the model, settings, prompts, tool access and time limits identical.
+   Leave one checkout bare. In the other run `harness init` and record the
+   adapters, memory and map contents you supply.
+3. Alternate the starting setup. Run each task at least three times per setup.
+   Record input and output tokens, tool calls, elapsed time and pass/fail for
+   every attempt, including errors and timeouts. Document any missing usage.
+4. Compare means within each model and task. Show pass counts and ranges
+   alongside the means. A failed attempt can finish early and look cheaper.
 
-Reading: on a small repo the harness context (~5-10k input tokens of
-AGENTS.md/MEMORY.md/skills) costs more than orientation saves. It should pay off
-where repo-orientation cost dwarfs harness-context cost (large unfamiliar
-codebases), which this bed does not test. n=3, free-tier queueing noise visible
-(362s outlier). Success parity except the T1/nemotron-harness cell.
-
-Community results land on the site Benchmark tab via the benchmark issue template.
+Use the [benchmark form](https://github.com/TheElephantCoder/agent-harness/issues/new?template=benchmark.yml)
+to share results. For CLI and hook timings see [local benchmarks](performance.md#benchmarking).
 
 ## M6 extreme local-model A/B (Apple M6 mini, 12c, 16 GB)
 
@@ -246,7 +269,7 @@ Raw rows: `research/evidence/m6-local-2026.jsonl` (48 rows). Session means:
 
 Per-token speed is identical across arms; the harness halves session wall by
 halving inference count. 14b peaks 9.0GB resident with ~3GB swapped — the
-practical ceiling on 16GB. Task is easy for all sizes (16/16 correct), so no
+practical ceiling on 16GB. Task is easy for all sizes (8/8 per setup), so no
 quality claim. Details: `research/findings/m6-local-ab.md`.
 
 ## CLI boot floor (M6, round 3)
@@ -256,7 +279,6 @@ One-shot commands sit at the node boot floor, load-dependent
 (`bench --quick` ~430ms). Our-code exceedance is 7/22/39ms, i.e.
 four ~7ms process spawns in doctor plus file reads. Two candidate
 optimizations were measured and rejected with numbers: native fetch
-vs the curl spawn is ~10ms *slower* cold (undici 16-19ms bootstrap
+vs the curl spawn is ~10ms _slower_ cold (undici 16-19ms bootstrap
 vs ~6ms curl spawn), and folding the rev-parse into the staged scan
-saves only ~7ms. The 50-session structure result above dwarfs
-command-plumbing wins — that is where the remaining time goes.
+saves only ~7ms. The session experiment above measured a different workload.
