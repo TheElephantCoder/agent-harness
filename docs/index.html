@@ -1307,14 +1307,10 @@ harness doctor --fix
     </div>
 
     <h2 id="changelog">Changelog</h2>
-    <p>History of releases. Dates are UTC. See GitHub Releases for tarballs and notes.</p>
-    <table>
-      <tr><th>version</th><th>date</th><th>notes</th></tr>
-      <tr><td>0.1.0</td><td>2026-09-04</td><td>Initial release. Skills (4), instincts (4), memory tiers, security allowlist + audit, research-first flow, adapters for Claude/Codex/Opencode/Cursor/generic, TS + Python CLI, brew single-repo tap, bench harness.</td></tr>
-    </table>
-    <p>After 0.1.0, each release will have a tag <code>vX.Y.Z</code>, updated <code>Formula/agent-harness.rb</code> sha via <code>./scripts/bump-brew.sh</code>, and notes in GitHub Releases. Keep <code>CHANGELOG.md</code> in the repo if you want a markdown copy — currently the GitHub Releases page is the source of truth.</p>
-    <h3>How to read</h3>
-    <p>Versioning is semver on 0.x — minor bumps may include breaking config changes, patch is fixes. Check <code>harness doctor --strict</code> after updating, it will flag drift.</p>
+    <p>Check <a href="https://github.com/TheElephantCoder/agent-harness/releases">GitHub Releases</a> for published tags. The default installer tracks <code>main</code>, which can include changes ahead of a tagged release.</p>
+    <h3>0.4.0 on main</h3>
+    <p>The terminal workspace adds command search, mouse navigation and settings. Use <code>harness --plain</code> for line-based menus or <code>harness --reduced-motion</code> to skip the startup animation.</p>
+    <p>Estimate file sizes with <code>harness cost</code>. Both CLIs now coordinate updates to project memory and the repository map. See the <a href="https://github.com/TheElephantCoder/agent-harness/blob/main/CHANGELOG.md">full change log</a>.</p>
     <div class="pager">
       <a href="#roadmap"><span>← Previous</span><strong>Roadmap</strong></a>
       <a href="#community"><span>Next →</span><strong>Community</strong></a>
