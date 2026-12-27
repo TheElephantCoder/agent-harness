@@ -31,18 +31,19 @@
 <section class="hero">
   <div class="blob" aria-hidden="true"></div>
   <div class="wrap">
-    <p class="eyebrow">measured, both arms, every run</p>
-    <h1>Benchmarks.</h1>
-    <p class="lead">Same model, same tasks, bare repo vs harness. 3 reps per cell, pre-registered graders. What follows is what came out, including the cells that flatter no one.</p>
-    <p class="sub">All runs below: Apple M4 Mac mini with 16 GB memory (not overclocked) · driver <code>opencode run</code> · harness v0.1.2 (ec6dba3)</p>
+    <p class="eyebrow">Wordbox · 36 attempts · two models</p>
+    <h1>Benchmarks</h1>
+    <p class="lead">In the first trial, harness used more tokens in four of six comparisons and fewer in two. The bare agent passed 17 of 18 attempts. With harness it passed 15 of 18.</p>
+    <p class="sub">Run 1 · M4 Mac mini, 16 GB · OpenCode · harness v0.1.2. Each setup ran each task three times. Tables show mean time [range], mean input plus output tokens and passes, including failed attempts.</p>
+    <p><a href="https://github.com/TheElephantCoder/agent-harness/blob/main/docs/benchmarks.md#run-1-on-wordbox">Exact means and changes</a> · <a href="https://github.com/TheElephantCoder/agent-harness/blob/main/research/evidence/ab-results.jsonl">Raw attempts</a></p>
   </div>
 </section>
 
 <section class="perf">
   <div class="wrap">
     <h2>kimi-k3 via Nvidia ($0, free tier)</h2>
-    <p class="muted">18 runs, 18/18 pass. Wall about tied, harness spent more tokens (its context costs ~5-10k input tokens a run).</p>
-    <div class="perf-table">
+    <p class="muted">All 18 attempts passed. Mean tokens rose by 35.1% on orientation, 11.3% on the feature and 25.2% on the bug fix.</p>
+    <div class="perf-table comparison">
       <div class="row head"><span>task</span><span>bare</span><span>harness</span></div>
       <div class="row"><span>T1 orient</span><span>261s [213-307] · 37.5k tok · 5.7 tools · 3/3</span><span>256s [181-331] · 50.7k tok · 7.0 tools · 3/3</span></div>
       <div class="row"><span>T2 feature</span><span>280s [249-339] · 41.8k tok · 7.3 tools · 3/3</span><span>234s [168-268] · 46.6k tok · 6.3 tools · 3/3</span></div>
@@ -54,8 +55,8 @@
 <section class="perf">
   <div class="wrap">
     <h2>nemotron-3-super-120b via Nvidia ($0.43 total)</h2>
-    <p class="muted">18 runs, 14/18 pass. T1 answers came back terse and tripped the keyword grader (same grader both arms). T3 is the standout harness cell.</p>
-    <div class="perf-table">
+    <p class="muted">14 of 18 attempts passed. Orientation used 8.7% fewer tokens with harness, but none of its attempts passed. The feature used 18.7% more tokens. On the bug fix both setups passed every attempt and harness used 46.9% fewer tokens.</p>
+    <div class="perf-table comparison">
       <div class="row head"><span>task</span><span>bare</span><span>harness</span></div>
       <div class="row"><span>T1 orient</span><span>139s [21-362] · 69.8k tok · 8.0 tools · 2/3</span><span>34s [23-42] · 63.7k tok · 7.7 tools · 0/3</span></div>
       <div class="row"><span>T2 feature</span><span>66s [58-74] · 113.1k tok · 14.3 tools · 3/3</span><span>68s [45-97] · 134.3k tok · 15.7 tools · 3/3</span></div>
@@ -67,8 +68,8 @@
 <section class="perf">
   <div class="wrap">
     <h2>Run 2: slim init payload (same bed, both models)</h2>
-    <p class="muted">After run 1, init ships a slim AGENTS.md (724B vs 1948B) and pip admits its limits. T2/T3 on kimi collapsed to noise; nemotron now wins or ties every cell on tokens.</p>
-    <div class="perf-table">
+    <p class="muted">With the shorter instructions, Kimi used more tokens on all three tasks and Nemotron used fewer. On Nemotron T3 one harness attempt failed after 14 seconds.</p>
+    <div class="perf-table comparison">
       <div class="row head"><span>cell</span><span>bare</span><span>harness</span></div>
       <div class="row"><span>kimi T1</span><span>539s [527-549] · 34.8k tok · 3/3</span><span>573s [475-675] · 49.2k tok · 3/3</span></div>
       <div class="row"><span>kimi T2</span><span>499s [439-564] · 44.2k tok · 3/3</span><span>496s [447-555] · 45.4k tok · 3/3</span></div>
@@ -84,7 +85,7 @@
   <div class="wrap">
     <h2>Run 3: nemotron, semantic grader (15/18)</h2>
     <p class="muted">T1's keyword grader failed terse-but-correct answers, so v2 accepts equivalent phrasings (pre-registered, fixture-tested). Full fresh rerun. The three remaining T1 misses are genuinely thin answers, both arms.</p>
-    <div class="perf-table">
+    <div class="perf-table comparison">
       <div class="row head"><span>cell</span><span>bare</span><span>harness</span></div>
       <div class="row"><span>T1</span><span>49s [34-59] · 69.1k tok · 2/3</span><span>61s [50-78] · 88.1k tok · 1/3</span></div>
       <div class="row"><span>T2</span><span>71s [35-110] · 115.0k tok · 3/3</span><span>70s [44-108] · 121.6k tok · 3/3</span></div>
@@ -96,8 +97,8 @@
 <section class="perf">
   <div class="wrap">
     <h2>Run 4: nemotron, v3 tasks (16/18)</h2>
-    <p class="muted">T1 asks for files by name and quoted output. Token deltas all inside noise. T1 still misses once per arm: the model answers thinly ~1/3 of the time regardless of setup.</p>
-    <div class="perf-table">
+    <p class="muted">Both setups missed one orientation attempt. Mean token changes were +8%, −6% and +9% across the three tasks.</p>
+    <div class="perf-table comparison">
       <div class="row head"><span>cell</span><span>bare</span><span>harness</span></div>
       <div class="row"><span>T1</span><span>35s [24-41] · 72.9k tok · 2/3</span><span>58s [32-82] · 78.5k tok · 2/3</span></div>
       <div class="row"><span>T2</span><span>95s [56-134] · 121.5k tok · 3/3</span><span>74s [42-115] · 113.8k tok · 3/3</span></div>
@@ -110,7 +111,7 @@
   <div class="wrap">
     <h2>muse-glimmer-30b (17/18, new driver)</h2>
     <p class="muted">Found in a 30-model probe sweep (6 live). Verbose agent, twice the tool calls. One 6s no-tool flake is the only miss.</p>
-    <div class="perf-table">
+    <div class="perf-table comparison">
       <div class="row head"><span>cell</span><span>bare</span><span>harness</span></div>
       <div class="row"><span>T1</span><span>154s [131-194] · 53.5k tok · 3/3</span><span>157s [145-164] · 68.9k tok · 3/3</span></div>
       <div class="row"><span>T2</span><span>352s [301-416] · 97.1k tok · 3/3</span><span>183s [6-326] · 57.6k tok · 2/3</span></div>
@@ -123,7 +124,7 @@
   <div class="wrap">
     <h2>Megabox: 200-file bed, kimi-k3</h2>
     <p class="muted">Generated monorepo (seeded, generator committed). Harness wins tokens on build/fix tasks; orientation Q&A sits below this driver's threshold (0/6, one diagnostic near-perfect answer proves the task fair).</p>
-    <div class="perf-table">
+    <div class="perf-table comparison">
       <div class="row head"><span>cell</span><span>bare</span><span>harness</span></div>
       <div class="row"><span>T1 orient</span><span>647s · 69.5k tok · 0/3</span><span>539s · 57.2k tok · 0/3</span></div>
       <div class="row"><span>T2 feature</span><span>671s · 57.4k tok · 2/3</span><span>549s · 49.3k tok · 3/3</span></div>
@@ -136,7 +137,7 @@
   <div class="wrap">
     <h2>Megabox + map, nemotron (12/18)</h2>
     <p class="muted">Treatment adds a deterministic repo index (206 files to 229 lines). It did not move the needle: harness costs more tokens in every measurable cell. Extra context plus extra exploration outweighs the orientation saved, here.</p>
-    <div class="perf-table">
+    <div class="perf-table comparison">
       <div class="row head"><span>cell</span><span>bare</span><span>harness</span></div>
       <div class="row"><span>T1 orient</span><span>39s · 107.3k tok · 0/3</span><span>62s · 117.6k tok · 0/3</span></div>
       <div class="row"><span>T2 feature</span><span>119s · 193.0k tok · 3/3</span><span>130s · 264.7k tok · 3/3</span></div>
@@ -149,7 +150,7 @@
   <div class="wrap">
     <h2>Megabox + enriched map, nemotron (11/18)</h2>
     <p class="muted">Second run: enriched memory, narrowed skill triggers. Same verdict, sharper numbers.</p>
-    <div class="perf-table">
+    <div class="perf-table comparison">
       <div class="row head"><span>cell</span><span>bare</span><span>harness</span></div>
       <div class="row"><span>T1 orient</span><span>63s · 147.6k tok · 0/3</span><span>106s · 138.3k tok · 0/3</span></div>
       <div class="row"><span>T2 feature</span><span>130s · 142.2k tok · 2/3</span><span>122s · 178.4k tok · 3/3</span></div>
@@ -161,8 +162,8 @@
 <section class="perf">
   <div class="wrap">
     <h2>M6 local models: qwen2.5-coder ladder ($0, Ollama)</h2>
-    <p class="muted">Apple M6 mini, 12c, 16 GB · bare read-everything (4 inferences) vs harness MAP+memory (2 inferences) · 48 rows · 16/16 fixes both arms. Per-token speed is identical; the harness halves session wall by halving inference count. 14b peaks 9.0 GB resident with ~3 GB swapped: the practical 16 GB ceiling.</p>
-    <div class="perf-table">
+    <p class="muted">Apple M6 mini, 12c, 16 GB · bare read-everything (4 inferences) vs harness MAP+memory (2 inferences) · 48 rows · 8/8 fixes per setup. Per-token speed is identical; the harness halves session wall by halving inference count. 14b peaks 9.0 GB resident with ~3 GB swapped: the practical 16 GB ceiling.</p>
+    <div class="perf-table comparison">
       <div class="row head"><span>model</span><span>bare</span><span>harness</span></div>
       <div class="row"><span>1.5b</span><span>5.7s · ~115 tok/s · 3/3</span><span>2.8s · ~115 tok/s · 3/3</span></div>
       <div class="row"><span>7b</span><span>22.0s · ~29 tok/s · 3/3</span><span>11.2s · ~29 tok/s · 3/3</span></div>
@@ -188,15 +189,15 @@
 
 <section class="compat">
   <div class="wrap">
-    <h2>Reading</h2>
-    <p class="muted">On a small repo the harness context costs more tokens than orientation saves; on a 200-file bed it wins tokens on build/fix tasks (-13/-14%). Wall time lands within variance in most cells. n=3 throughout, free-tier queueing noise visible. Full method, probe log (30 models tried, 6 live), and all raw rows: <a href="https://github.com/TheElephantCoder/agent-harness/blob/main/docs/benchmarks.md">docs/benchmarks.md</a>.</p>
+    <h2>How to read these results</h2>
+    <p class="muted">The model and task matter. On the 200-file Megabox project, Kimi used fewer tokens with harness for the feature and the bug fix. Nemotron used more on both tasks with each map configuration. These experiments changed the setup, so compare within each table. <a href="https://github.com/TheElephantCoder/agent-harness/blob/main/docs/benchmarks.md">Read the full report</a>.</p>
   </div>
 </section>
 
 <section class="cta">
   <div class="wrap">
     <h2>Run it on your stack</h2>
-    <p class="muted">Different model, provider, or hardware? Run both arms on the same tasks, 3 reps each (method in <code>research/plans/ab-perf.md</code>), and submit. Accepted submissions land in this table with your hardware label.</p>
+    <p class="muted">Use the same model, tasks and grading criteria for both setups. Repeat each task at least three times per setup and include failures. <a href="https://github.com/TheElephantCoder/agent-harness/blob/main/docs/benchmarks.md#compare-on-your-own-project">Follow the comparison protocol</a>.</p>
     <a class="btn" href="https://github.com/TheElephantCoder/agent-harness/issues/new?template=benchmark.yml">Submit benchmark results</a>
   </div>
 </section>

@@ -170,6 +170,8 @@ pre code{font-family:ui-monospace, SFMono-Regular, Menlo, monospace;font-size:13
   .row{grid-template-columns:1fr;gap:4px}
   .row.head{display:none}
   .row span:first-child{font-weight:700}
+  .comparison .row span:nth-child(2)::before{content:"Bare · ";color:var(--muted)}
+  .comparison .row span:nth-child(3)::before{content:"Harness · ";color:var(--muted)}
   .theme-toggle{width:40px;height:40px;margin-left:8px}
 }
 /* docs sidebar is a top block under 980px; cap it so the link
