@@ -7,7 +7,7 @@
 <meta name="description" content="Performance layer for coding agents. Skills, instincts, memory, security and research-first for Claude Code, Codex, Opencode, Cursor.">
 <meta property="og:title" content="agent-harness">
 <meta property="og:description" content="Skills, instincts, memory, security and research-first that works the same in Claude Code, Codex, Opencode, Cursor.">
-<meta property="og:url" content="https://theelephantcoder.github.io/agent-harness">
+<meta property="og:url" content="https://theelephantcoder.com/agent-harness">
 <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='.9em' font-size='90'>◍</text></svg>">
 <link rel="stylesheet" href="style.css">
 </head>
@@ -39,8 +39,8 @@
       <a class="btn ghost" href="https://github.com/TheElephantCoder/agent-harness">View source</a>
     </div>
     <div class="install">
-      <code><span class="dim">$</span> curl -fsSL https://theelephantcoder.github.io/agent-harness/install.sh | bash</code>
-      <button class="copy" data-copy="curl -fsSL https://theelephantcoder.github.io/agent-harness/install.sh | bash" aria-label="copy">copy</button>
+      <code><span class="dim">$</span> curl -fsSL https://theelephantcoder.com/agent-harness/install.sh | bash</code>
+      <button class="copy" data-copy="curl -fsSL https://theelephantcoder.com/agent-harness/install.sh | bash" aria-label="copy">copy</button>
     </div>
     <p class="sub">curl install &nbsp;·&nbsp; MIT &nbsp;·&nbsp; works on existing projects with <code>harness init --migrate</code></p>
   </div>
@@ -107,45 +107,27 @@
   <div class="wrap two-col">
     <div>
       <h2>Quick start</h2>
+      <p class="muted">macOS or Linux · Node.js 20+ with npm · Bash · Git</p>
       <div class="tabs">
-        <button class="tab active" data-tab="npm">npm</button>
-        <button class="tab" data-tab="brew">brew</button>
-        <button class="tab" data-tab="pip">pip</button>
-        <button class="tab" data-tab="apt">apt</button>
-        <button class="tab" data-tab="source">source</button>
+        <button class="tab active" data-tab="curl" aria-pressed="true" aria-controls="panel-curl">Installer</button>
+        <button class="tab" data-tab="source" aria-pressed="false" aria-controls="panel-source">Source</button>
       </div>
-      <div class="panel active" id="panel-npm"><pre><code>npm install -g https://codeload.github.com/TheElephantCoder/agent-harness/tar.gz/refs/heads/main
-harness doctor
-harness bench --quick</code></pre></div>
-      <div class="panel" id="panel-brew"><pre><code>brew tap theelephantcoder/agent-harness https://github.com/TheElephantCoder/agent-harness
-brew trust theelephantcoder/agent-harness
-brew install agent-harness
-harness doctor</code></pre></div>
-      <div class="panel" id="panel-pip"><pre><code>pip install agent-harness-cli
-pipx install agent-harness-cli
-harness doctor</code></pre></div>
-      <div class="panel" id="panel-apt"><pre><code>echo "deb [trusted=yes] https://theelephantcoder.github.io/agent-harness/apt stable main" | sudo tee /etc/apt/sources.list.d/agent-harness.list
-sudo apt update
-sudo apt install agent-harness
-harness doctor</code></pre></div>
+      <div class="panel active" id="panel-curl"><pre><code>curl -fsSL https://theelephantcoder.com/agent-harness/install.sh | bash</code></pre>
+        <p class="muted small">The <a href="install.sh">installer</a> uses npm to install the current build from <code>main</code>. See <a href="docs/#install">installation options</a> to pin a release or use a local directory.</p>
+      </div>
       <div class="panel" id="panel-source"><pre><code>git clone https://github.com/TheElephantCoder/agent-harness.git
 cd agent-harness
-npm install
+npm ci
+npm run build
 npm link</code></pre></div>
     </div>
     <div>
       <h3>In your project</h3>
-      <pre><code>cd your-project
-harness init --auto
-# or
-harness init --migrate
-
-# day to day
-harness optimize
-harness skill list
+      <p class="muted">Open your project directory and run</p>
+      <pre><code>harness init --auto
 harness doctor
-harness bench --compare</code></pre>
-      <p class="muted small">See <a href="https://github.com/TheElephantCoder/agent-harness/blob/main/docs/cli.md">docs/cli.md</a> and <a href="https://github.com/TheElephantCoder/agent-harness/blob/main/docs/brew.md">docs/brew.md</a>.</p>
+harness</code></pre>
+      <p class="muted small">Already have configuration files? Use <code>harness init --migrate</code> in place of <code>harness init --auto</code>. <a href="docs/#quickstart">Read the guide</a>.</p>
     </div>
   </div>
 </section>
@@ -184,10 +166,10 @@ harness bench --compare</code></pre>
 <section class="cta">
   <div class="wrap">
     <h2>Works on your existing repo</h2>
-    <pre><code>npx -y https://codeload.github.com/TheElephantCoder/agent-harness/tar.gz/refs/heads/main init --migrate
-git status # see what it added
-harness doctor --fix</code></pre>
-    <p class="muted">Remove the harness and your project still works — adapters are just file mappings.</p>
+    <pre><code>harness init --migrate
+git status
+harness doctor</code></pre>
+    <p class="muted">Review the files added to your project before committing them.</p>
     <a class="btn" href="https://github.com/TheElephantCoder/agent-harness">Get started on GitHub</a>
   </div>
 </section>
@@ -215,9 +197,13 @@ document.querySelectorAll('[data-copy]').forEach(b=>{
 });
 document.querySelectorAll('.tab').forEach(t=>{
   t.addEventListener('click',()=>{
-    document.querySelectorAll('.tab').forEach(x=>x.classList.remove('active'));
+    document.querySelectorAll('.tab').forEach(x=>{
+      x.classList.remove('active');
+      x.setAttribute('aria-pressed','false');
+    });
     document.querySelectorAll('.panel').forEach(x=>x.classList.remove('active'));
     t.classList.add('active');
+    t.setAttribute('aria-pressed','true');
     document.getElementById('panel-'+t.dataset.tab).classList.add('active');
   });
 });

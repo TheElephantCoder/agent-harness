@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>Documentation — agent-harness</title>
-<meta name="description" content="Thorough documentation for agent-harness — install, skills, instincts, memory, security, research-first, adapters, CLI, performance and brew.">
+<meta name="description" content="Thorough documentation for agent-harness — install, skills, instincts, memory, security, research-first, adapters, CLI, performance and upgrades.">
 <link rel="stylesheet" href="../style.css">
 <style>
 .docs-layout{display:grid;grid-template-columns:280px 1fr;gap:0;min-height:calc(100vh - 57px)}
@@ -96,7 +96,7 @@
     <a href="#tuning">Tuning</a>
     <a href="#benchmarking">Benchmarking</a>
     <a href="#profiling">Profiling</a>
-    <a href="#brew">Brew</a>
+    <a href="#brew">Legacy packages</a>
     <h4>Guides</h4>
     <a href="#examples">Examples</a>
     <a href="#best-practices">Best practices</a>
@@ -121,7 +121,7 @@
   <main class="docs-content">
 
     <h1>Documentation</h1>
-    <p class="muted">Everything for running agent-harness in your repos. This is the long version. <code>AGENTS.md</code> is the short one you keep in the repo. This page covers install (npm, brew, pip, apt, source), the five building blocks, adapters for every harness including Kiro, full CLI, performance and brew. Read it end to end once, then use the sidebar to jump. Use the prev/next at the bottom of each section instead of scrolling through everything.</p>
+    <p class="muted">Install the CLI, set up project files and configure the tools you use. Start with the <a href="#install">installer or source checkout</a>.</p>
 
     <h2 id="overview">Overview</h2>
     <p>agent-harness is a small local layer that makes coding agents fast, consistent and safe across harnesses. It doesn't replace Claude Code, Codex, Opencode, Cursor, Kiro CLI, Kiro, Cline or Aider. It sits on top and gives them the same skills, hooks, memory, guardrails and research workflow. You write once in <code>skills/</code>, <code>instincts/</code>, <code>memory/</code>, <code>security/</code>, <code>research/</code> and it transpiles to each tool.</p>
@@ -310,80 +310,21 @@ memory/sessions/*.md
     </div>
 
     <h2 id="install">Installation</h2>
-    <p>Pick the package you like — npm, brew, or pip. They all install the same <code>harness</code> binary (TS plus Python shim). You can also run without installing via <code>npx</code>.</p>
-    <h3>Requirements</h3>
-    <table>
-      <tr><th>tool</th><th>version</th><th>note</th></tr>
-      <tr><td>Node</td><td>&gt;=20</td><td>for TS CLI and hooks. Check with <code>node --version</code></td></tr>
-      <tr><td>Python</td><td>&gt;=3.9</td><td>only if you use the Python shim</td></tr>
-      <tr><td>Git</td><td>any recent</td><td>for hooks and <code>init --migrate</code></td></tr>
-      <tr><td>Brew</td><td>optional</td><td>macOS only, via Formula</td></tr>
-    </table>
-    <h3>npm (recommended)</h3>
-    <pre><code>npm install -g @theelephantcoder/agent-harness
-# without global install
-npx @theelephantcoder/agent-harness init --auto
-# verify
-harness --version
-harness doctor</code></pre>
-    <h3>brew (macOS, single-repo tap)</h3>
-    <pre><code>brew tap TheElephantCoder/agent-harness
-brew install agent-harness
-# verify
-harness --version
-harness doctor
-# later updates
-brew upgrade agent-harness
-# head (latest main, skips sha)
-brew install --HEAD TheElephantCoder/agent-harness/agent-harness
-# local, from this checkout
-brew install --build-from-source Formula/agent-harness.rb</code></pre>
-    <p>Same repo is the tap so you don't need a separate <code>homebrew-tap</code> repo. After the one-time <code>brew tap</code>, installs are just <code>brew install agent-harness</code>. If you want a fully tap-less install, submit to <code>homebrew/core</code> via <code>brew bump-formula-pr</code> — see <a href="#brew">Brew</a>.</p>
-    <h3>apt (Ubuntu/Debian)</h3>
-    <pre><code>echo "deb [trusted=yes] https://theelephantcoder.github.io/agent-harness/apt stable main" | sudo tee /etc/apt/sources.list.d/agent-harness.list
-sudo apt update
-sudo apt install agent-harness
-harness --version
-harness doctor</code></pre>
-    <p>Or direct <code>.deb</code> from Releases if you don't want the repo. On Ubuntu 22.04 the stock <code>nodejs</code> is too old, grab Node 20 first via NodeSource. See <code>docs/apt.md</code> on <code>main</code> for what's inside the package.</p>
-    <h3>pip / pipx</h3>
-    <pre><code>pip install agent-harness-cli
-pipx install agent-harness-cli
-# verify
-harness --version
-harness doctor</code></pre>
-    <p>If <code>harness</code> is not on PATH after pip install, add <code>~/Library/Python/3.9/bin</code> (macOS) or <code>~/.local/bin</code> (Linux) to PATH, or prefer <code>pipx</code>.</p>
-    <h3>From source</h3>
+    <p>On macOS or Linux, choose the installer or a source checkout. Both require Node.js 20 or newer with npm. Check the <a href="#requirements">requirements</a> first.</p>
+    <h3>Install with the script</h3>
+    <pre><code>curl -fsSL https://theelephantcoder.com/agent-harness/install.sh | bash</code></pre>
+    <p>The <a href="../install.sh">script</a> downloads the current build from <code>main</code> and installs it via npm. To use a specific <a href="https://github.com/TheElephantCoder/agent-harness/releases">published tag</a>, set <code>HARNESS_REF</code> on the Bash side of the pipe.</p>
+    <p>For a user-local installation, run these commands and add the export to your shell profile.</p>
+    <pre><code>curl -fsSL https://theelephantcoder.com/agent-harness/install.sh | HARNESS_PREFIX="$HOME/.local" bash
+export PATH="$HOME/.local/bin:$PATH"</code></pre>
+    <h3>Build from source</h3>
     <pre><code>git clone https://github.com/TheElephantCoder/agent-harness.git
 cd agent-harness
-npm install
-npm link          # makes harness available globally
-# or python
-pip install -e ".[dev]"
-# checks
-npm run build     # tsc --noEmit
-npm run bench
-harness doctor</code></pre>
-    <h3>Updating</h3>
-    <pre><code>npm update -g @theelephantcoder/agent-harness
-brew upgrade agent-harness
-pip install -U agent-harness-cli
-harness upgrade   # pulls latest skills + adapters if available</code></pre>
-    <h3>Uninstalling</h3>
-    <pre><code>npm uninstall -g @theelephantcoder/agent-harness
-brew uninstall agent-harness
-brew untap TheElephantCoder/agent-harness
-pip uninstall agent-harness-cli
-# also remove per-project harness if you added it
-rm -rf .harness .claude/skills opencode.json .cursor/rules/harness.mdc</code></pre>
-    <h3>Verifying install</h3>
-    <pre><code>harness --help
-harness --version   # should print 0.1.0
-harness doctor --fix
-harness bench --quick
-bash security/audit.sh
-bash security/audit.sh --staged</code></pre>
-    <div class="callout"><strong>Offline:</strong> after install, everything runs locally. Skills, memory and research cache are markdown + JSON in your repo. No network needed except for initial <code>webfetch</code> research and <code>brew</code>/<code>npm</code> installs.</div>
+npm ci
+npm run build
+npm link</code></pre>
+    <p>Verify with <code>harness --version</code>, then open your project and follow the <a href="#quickstart">quick start</a>.</p>
+    <p>Direct npm, npx, pip, Homebrew and apt installs are retired. See <a href="#upgrading">upgrading</a> for an existing installation.</p>
     <div class="pager">
       <a href="#requirements"><span>← Previous</span><strong>Requirements</strong></a>
       <a href="#quickstart"><span>Next →</span><strong>Quick start</strong></a>
@@ -961,7 +902,7 @@ harness doctor --fix</code></pre>
     </div>
 
     <h2 id="cli">CLI reference</h2>
-    <p>Binary is <code>harness</code> whether you installed via npm, brew, or pip. Run <code>harness --help</code> for the short version. This is the long one. Every command is idempotent where it makes sense.</p>
+    <p>Both installation methods provide the <code>harness</code> command.</p>
     <pre><code>harness init [--harness &lt;name&gt;] [--auto] [--migrate]
 harness doctor [--fix] [--strict]
 harness bench [--harness &lt;n&gt;] [--task &lt;t&gt;] [--compare] [--quick] [--profile]
@@ -1152,39 +1093,9 @@ harness bench --compare origin/main</code></pre>
       <a href="#profiling"><span>Next →</span><strong>Profiling</strong></a>
     </div>
 
-    <h2 id="brew">Brew</h2>
-    <p>Same repo is the tap. No second repo needed. On Linux, the same tap works via Linuxbrew, or use apt above if you prefer native <code>.deb</code> installs.</p>
-    <p>Same repo is the tap. No second repo needed. Formula is <code>Formula/agent-harness.rb</code>, depends on <code>node</code>, installs via <code>npm install</code> with Homebrew's <code>std_npm_install_args</code> and shims <code>harness</code> into <code>bin</code>.</p>
-    <pre><code>brew tap TheElephantCoder/agent-harness
-brew install agent-harness
-brew upgrade agent-harness
-# one-liner without pre-tapping
-brew install TheElephantCoder/agent-harness/agent-harness
-# head
-brew install --HEAD TheElephantCoder/agent-harness/agent-harness
-# local, from this checkout
-brew install --build-from-source Formula/agent-harness.rb
-# verify
-harness --version
-harness doctor</code></pre>
-    <h3>Releasing a new version</h3>
-    <pre><code>git tag v0.1.0
-git push origin v0.1.0
-# wait for tarball, then bump sha
-./scripts/bump-brew.sh 0.1.0
-git add Formula/agent-harness.rb
-git commit -m "bump brew to v0.1.0"
-git push
-# or via GitHub Actions
-# Actions → brew → Run workflow → version 0.1.0
-# also runs automatically on release: published</code></pre>
-    <p><code>scripts/bump-brew.sh</code> fetches <code>https://github.com/TheElephantCoder/agent-harness/archive/refs/tags/vX.Y.Z.tar.gz</code> and patches <code>url</code> and <code>sha256</code>. See <code>.github/workflows/brew.yml</code>.</p>
-    <h3>Truly tap-less</h3>
-    <p><code>brew install agent-harness</code> without any <code>tap</code> only works from <code>homebrew/core</code>. To get there, submit via:</p>
-    <pre><code>brew bump-formula-pr --tag=v0.1.0 --version=0.1.0 Formula/agent-harness.rb</code></pre>
-    <p>Otherwise the single-repo tap above is the smallest setup.</p>
-    <h3>Bottle</h3>
-    <p>The formula builds from source via npm. No pre-built bottle is needed, but you could add one with <code>brew bottle</code> if you want faster installs. For a Node shim, source build is usually fast enough (&lt;30s).</p>
+    <h2 id="brew">Legacy packages</h2>
+    <p>These commands update existing installations only. For a new machine, use the <a href="#install">installer or source checkout</a>.</p>
+    <p>Homebrew users can run <code>brew upgrade agent-harness</code>. On systems with the apt repository already configured, run <code>sudo apt update</code> followed by <code>sudo apt upgrade agent-harness</code>.</p>
     <div class="pager">
       <a href="#profiling"><span>← Previous</span><strong>Profiling</strong></a>
       <a href="#examples"><span>Next →</span><strong>Examples</strong></a>
@@ -1195,7 +1106,7 @@ git push
     <h3>Next.js + harness from day one</h3>
     <pre><code>npx create-next-app@latest my-app --typescript --eslint
 cd my-app
-npx @theelephantcoder/agent-harness init --auto
+harness init --auto
 # creates .harness/, AGENTS.md, memory/, .claude/settings.json, opencode.json
 git add -A && git commit -m "add harness"
 # now research-first is enforced
@@ -1213,18 +1124,10 @@ harness doctor --fix
 harness research "turborepo remote cache"
 # agent writes research/plans/add-cache.md, you approve, it builds
 harness security audit</code></pre>
-    <h3>Python CLI + harness</h3>
-    <pre><code>pipx install agent-harness-cli
-cd python-project
+    <h3>Python project</h3>
+    <pre><code>cd python-project
 harness init --harness generic
-# generic just gives you AGENTS.md + .harness, no harness-specific files
-# add a custom skill for python
-harness skill create python-review
-# edit skills/python-review/SKILL.md to add ruff + mypy checks
-harness doctor --fix
-# add instinct for post-edit
-harness instinct create python-check --event post-edit
-# edit hook to run ruff</code></pre>
+harness doctor</code></pre>
     <h3>Adding a skill everywhere</h3>
     <pre><code>harness skill add vercel/nextjs-skill
 harness skill add anthropics/claude-code-skills
@@ -1233,7 +1136,7 @@ harness doctor --fix
 git add .harness/config.json .claude/skills .cursor/rules
 git commit -m "add nextjs skills"</code></pre>
     <div class="pager">
-      <a href="#brew"><span>← Previous</span><strong>Brew</strong></a>
+      <a href="#brew"><span>← Previous</span><strong>Legacy packages</strong></a>
       <a href="#best-practices"><span>Next →</span><strong>Best practices</strong></a>
     </div>
 
@@ -1292,8 +1195,6 @@ rm -rf memory/research  # if you added via harness
 harness init --clean  # if available
 git status</code></pre>
     <p>Adapters are just transpilers, so removing is safe. Your code still builds.</p>
-    <h3>Migrating brew formula</h3>
-    <p>If you installed via npm and want brew instead: <code>npm uninstall -g @theelephantcoder/agent-harness && brew install agent-harness</code>. Same binary, same <code>harness</code> command.</p>
     <div class="pager">
       <a href="#plugins"><span>← Previous</span><strong>Plugins</strong></a>
       <a href="#deployment"><span>Next →</span><strong>Deployment</strong></a>
@@ -1347,10 +1248,6 @@ ls -la .claude/skills/ opencode.json .cursor/rules/
 # fix
 harness doctor --fix
 harness doctor --strict  # CI mode</code></pre>
-    <h3>Brew sha mismatch</h3>
-    <p>Run <code>./scripts/bump-brew.sh &lt;version&gt;</code> again — tarball sha changed after you moved the tag.</p>
-    <pre><code>rm -rf $(brew --cache)/agent-harness--*
-brew install --build-from-source Formula/agent-harness.rb --verbose</code></pre>
     <h3>Hook not firing</h3>
     <p>Check <code>instincts/&lt;name&gt;/hook.json</code> timeout and matcher. Run <code>harness bench --task hooks</code>. Blocking hooks &gt;500ms get demoted. Test manually:</p>
     <pre><code>bash -x instincts/pre-tool/guard.sh &lt;&lt;&lt; '{"tool":"Bash","command":"echo hi"}'
@@ -1364,13 +1261,6 @@ harness memory prune
 harness memory show | head</code></pre>
     <h3>Research block</h3>
     <p>If you see <code>[harness:research-first] Blocked: multi-file edit without research/plans/</code>, create <code>research/findings/&lt;topic&gt;.md</code> and <code>research/plans/&lt;task&gt;.md</code> first. Single-file edits are allowed through.</p>
-    <h3>Python cli not found</h3>
-    <pre><code>python3 -m pip install -e .  # from repo
-which harness  # should point to ~/Library/Python/3.9/bin or ~/.local/bin
-echo $PATH
-# add to PATH or use pipx
-pipx install agent-harness-cli
-pipx ensurepath</code></pre>
     <h3>Node version</h3>
     <pre><code>node --version  # need &gt;=20
 npm --version
@@ -1399,8 +1289,8 @@ echo "src/foo.ts — example hash, not a secret — expires: 2027-01-01 — appr
     <p><code>AGENTS.md</code> alone is static. Harness adds versioned skills, automatic hooks, persistent memory that hydrates, security checks, and cached research with a plan before code. That's the perf and safety part.</p>
     <h3>Is there telemetry?</h3>
     <p>No. No network except for <code>webfetch</code> research and initial installs. All markdown + JSON in git.</p>
-    <h3>Which package should I install?</h3>
-    <p>Pick one: <code>npm install -g @theelephantcoder/agent-harness</code> or <code>brew install agent-harness</code> or <code>pip install agent-harness-cli</code>. They all give you <code>harness</code>. Using more than one just gives you the same binary twice.</p>
+    <h3>How should I install the CLI?</h3>
+    <p>Use the <a href="#install">installer</a> for everyday use or build from source to work on the CLI.</p>
     <h3>Where do I report vulns?</h3>
     <p>DM <code>@theelephantcoder</code> on Discord or open a GitHub issue and note it's private. Don't include details in a public issue.</p>
     <h3>Does it support Windows?</h3>
@@ -1470,7 +1360,6 @@ harness doctor --fix
       <li><code>harness research --web</code> cache with proper TTL and pruning.</li>
       <li><code>harness memory search "topic"</code> to grep memory without reading all tiers.</li>
       <li>Better Cursor transpilation for <code>alwaysApply</code> vs <code>description</code> frontmatter.</li>
-      <li>Brew bottle for faster installs (currently builds from source).</li>
     </ul>
     <h3>Later (0.3.x)</h3>
     <ul>
@@ -1554,7 +1443,7 @@ harness bench --quick</code></pre>
       <tr><td><code>src/harness/bench.ts</code></td><td>bench harness</td><td>yes</td><td>you</td><td>source</td></tr>
     </table>
     <h3>What stays local vs shared vs global</h3>
-    <p><strong>Global install</strong> (<code>npm -g</code>, <code>brew</code>, <code>pipx</code>) is just the <code>harness</code> binary. It's the runner. <strong>Per-project harness</strong> (<code>.harness/</code>, <code>memory/</code>, <code>research/</code>, <code>.claude/</code> etc.) lives in each repo. That means teammates get the same behavior via <code>git pull</code> without needing a global version match. The global binary is just the runner, the per-project files are the config. If you update the global binary, run <code>harness doctor --fix</code> in each project to re-transpile.</p>
+    <p>The <a href="#install">CLI installation</a> provides the <code>harness</code> command. Run <code>harness init</code> separately in each project.</p>
     <h3>Hidden files and why they are committed</h3>
     <p><code>.claude/</code>, <code>.cursor/</code>, <code>.codex/</code> are hidden by convention but committed so teammates get them without running <code>harness init</code> themselves. <code>.harness/</code> is also committed despite the dot — it's not ignored so teammates get pinned versions. The only things ignored are ephemeral: <code>node_modules/</code>, <code>dist/</code>, <code>.venv/</code>, <code>*.egg-info/</code>, <code>research/findings/*.md</code> (except <code>.gitkeep</code>), <code>memory/sessions/*.md</code>.</p>
     <h3>What gets committed vs ignored — decision tree</h3>
@@ -1570,63 +1459,12 @@ Is it a secret or high-entropy? → never commit, let audit.sh block it</code></
 
 
     <h2 id="requirements">Requirements</h2>
-    <p>What you need before installing. Harness is deliberately small so it runs on stock macOS and Linux without extra services, no Docker, no database. If you can run <code>node</code> and <code>git</code>, you can run harness. This section covers minimums, how to check, and what to do on older machines.</p>
-    <table>
-      <tr><th>tool</th><th>minimum version</th><th>how to check</th><th>required?</th><th>why</th></tr>
-      <tr><td>Node</td><td>&gt;=20.0.0</td><td><code>node --version</code></td><td>yes for TS CLI</td><td><code>tsx</code> loader needs Node 20.6+, hooks use Node if you write them in TS</td></tr>
-      <tr><td>npm</td><td>&gt;=9.0.0</td><td><code>npm --version</code></td><td>yes for npm install</td><td>installs <code>@theelephantcoder/agent-harness</code></td></tr>
-      <tr><td>Python</td><td>&gt;=3.9</td><td><code>python3 --version</code></td><td>only for Python shim</td><td>argparse shim mirrors TS CLI</td></tr>
-      <tr><td>Git</td><td>&gt;=2.30</td><td><code>git --version</code></td><td>yes</td><td>hooks use <code>diff --cached</code>, <code>ls-files</code>, <code>status</code></td></tr>
-      <tr><td>Bash</td><td>&gt;=4.0</td><td><code>bash --version</code></td><td>yes for hooks</td><td>all hooks are <code>.sh</code> for speed</td></tr>
-      <tr><td>Brew</td><td>any recent</td><td><code>brew --version</code></td><td>optional, macOS only</td><td>for <code>brew install agent-harness</code></td></tr>
-      <tr><td>Disk</td><td>10MB + node_modules if from source</td><td><code>df -h</code></td><td>yes</td><td>install is tiny</td></tr>
-    </table>
-    <h3>Node — the only hard requirement</h3>
-    <p>Hooks and the TS CLI need Node 20+. Node 18 will fail on the <code>tsx</code> loader with <code>Error: tsx must be loaded with --import</code>. Node 16 will fail earlier. If your system Node is old (macOS ships with 16-18), use <code>nvm</code> or <code>fnm</code> to get 20 without touching system.</p>
-    <pre><code># check
-node --version  # should be v20.x, v22.x, or v24.x
-# if old, install via nvm
-curl -o- https://raw.githubusercontent.com/nvm-sh/nvm/v0.39.7/install.sh | bash
-nvm install 20
-nvm use 20
-node --version
-# or fnm (faster)
-brew install fnm
-fnm install 20
-fnm use 20
-# verify harness still works
-./node_modules/.bin/tsc --noEmit --project tsconfig.json</code></pre>
-    <p>The brew formula depends on <code>node</code> without pinning so it picks the latest in Homebrew (currently 22). That's fine — forward compatible. If you pin Node in CI, use <code>actions/setup-node@v4</code> with <code>node-version: 20</code> as in <code>.github/workflows/ci.yml</code>.</p>
-    <h3>Python — only if you prefer pip</h3>
-    <p>Only needed if you want <code>pip install agent-harness-cli</code> instead of npm/brew. The shim mirrors the TS CLI via <code>argparse</code> and gives you the same <code>harness</code> binary name. If you install both npm and pip, they both provide <code>harness</code> — the one first on PATH wins, but they're the same version. Pick one.</p>
-    <pre><code>python3 --version  # should be &gt;=3.9, e.g. 3.9.6, 3.11.x
-python3 -m pip --version
-pipx install agent-harness-cli  # preferred, isolates
-pipx ensurepath
-which harness  # ~/.local/bin/harness or ~/Library/Python/3.9/bin/harness
-harness --version
-# if which is empty, add to PATH
-echo 'export PATH="$HOME/.local/bin:$PATH"' >> ~/.zshrc
-# macOS pip
-echo 'export PATH="$HOME/Library/Python/3.9/bin:$PATH"' >> ~/.zshrc</code></pre>
-    <h3>Git and Bash</h3>
-    <p>Any recent Git works. Hooks use <code>git diff --cached --name-only</code>, <code>git ls-files</code>, <code>git status --porcelain</code>, and <code>git rev-parse</code>. On Windows use Git Bash or WSL so shell hooks run — PowerShell alone won't run <code>.sh</code> hooks. Test Bash:</p>
-    <pre><code>bash --version  # should be 4.x or 5.x
-echo "test" | bash instincts/pre-tool/guard.sh; echo $?
-# 0 = pass, 2 = block</code></pre>
-    <h3>Disk, memory, and no daemon</h3>
-    <p>Install is under 10MB plus <code>node_modules</code> when built from source (about 80 packages, ~30MB). At runtime, memory hydration is &lt;50ms per tier, hooks are &lt;100ms, no daemon is required unless you enable pre-warm. No database, no Docker, no background service to manage. That's why <code>harness doctor</code> is instant.</p>
-    <h3>CI vs local</h3>
-    <p>In CI, use the same versions as local for repro. The repo's own CI uses:</p>
-    <pre><code>- uses: actions/setup-node@v4
-  with: { node-version: 20 }
-- uses: actions/setup-python@v5
-  with: { python-version: "3.11" }
-- run: npm ci || npm install
-- run: npx tsc --noEmit
-- run: ./security/audit.sh
-- run: node src/harness/cli.ts doctor --strict</code></pre>
-    <div class="callout"><strong>Tip:</strong> If <code>harness --version</code> works but <code>harness doctor</code> fails with <code>node: command not found</code>, your hook's shebang is finding a different Node than your shell. Check <code>which node</code> and ensure <code>/usr/bin/env node</code> resolves.</div>
+    <p>Use macOS or Linux with Node.js 20 or newer, npm, Git and Bash. The installer also needs curl. Python 3.9 or newer is needed to run the Python CLI from source.</p>
+    <pre><code>node --version
+npm --version
+git --version
+bash --version
+curl --version</code></pre>
     <div class="pager">
       <a href="#file-layout"><span>← Previous</span><strong>File layout</strong></a>
       <a href="#install"><span>Next →</span><strong>Installation</strong></a>
@@ -1645,22 +1483,10 @@ echo "test" | bash instincts/pre-tool/guard.sh; echo $?
       <tr><td><code>NODE_ENV</code></td><td>not used by harness, but respected if you set it for your app</td><td>unset</td><td><code>NODE_ENV=production</code></td></tr>
       <tr><td><code>NO_COLOR</code></td><td>disables color in <code>harness bench</code> tables if you set it</td><td>unset</td><td><code>NO_COLOR=1</code></td></tr>
     </table>
-    <h3>PATH for Python shim — the most common gotcha</h3>
-    <p>After <code>pip install agent-harness-cli</code>, the <code>harness</code> binary lands in a Python bin dir, not in <code>/usr/local/bin</code>. If <code>which harness</code> is empty after install, that's why. Fix by adding the Python bin to PATH or using <code>pipx</code> which does it for you.</p>
-    <pre><code># after pip install
-which harness  # if empty, find it
-pip show -f agent-harness-cli | grep bin/harness
-ls ~/Library/Python/3.9/bin/harness  # macOS
-ls ~/.local/bin/harness              # Linux
-# add to PATH (macOS)
-echo 'export PATH="$HOME/Library/Python/3.9/bin:$PATH"' >> ~/.zshrc
-echo 'export PATH="$HOME/.local/bin:$PATH"' >> ~/.zshrc  # Linux too
-# or for pipx (preferred, isolates)
-pipx install agent-harness-cli
-pipx ensurepath
-exec $SHELL
-which harness  # should now show pipx path
+    <h3>Finding the CLI</h3>
+    <pre><code>command -v harness
 harness --version</code></pre>
+    <p>For a custom prefix, add its <code>bin</code> directory to your shell path.</p>
     <h3>EDITOR and memory edit</h3>
     <pre><code>EDITOR=code harness memory edit   # opens VS Code
 EDITOR=nvim harness memory edit
@@ -1691,59 +1517,8 @@ CI=true harness doctor --strict</code></pre>
 
 
     <h2 id="upgrading">Upgrading</h2>
-    <p>Harness follows semver on 0.x — minor may break config shape, patch is safe. Always run <code>harness doctor</code> after upgrading, and review <code>git diff</code>. This section covers how to upgrade global installs, per-project harness, skills, and brew formula, plus pinning and breaking changes.</p>
-    <h3>How to upgrade each package</h3>
-    <pre><code># npm (global)
-npm update -g @theelephantcoder/agent-harness
-# or pin to latest
-npm install -g @theelephantcoder/agent-harness@latest
-npm list -g @theelephantcoder/agent-harness  # verify
-
-# brew (macOS, single-repo tap)
-brew update
-brew upgrade agent-harness
-brew info agent-harness  # verify version and tap
-
-# pip / pipx
-pip install -U agent-harness-cli
-pipx upgrade agent-harness-cli
-pipx list | grep agent-harness
-
-# harness helper (if your version has it)
-harness upgrade  # pulls latest skills + adapters where available, may be a stub in 0.1.0</code></pre>
-    <table>
-      <tr><th>area</th><th>how it's versioned</th><th>where it's pinned</th><th>how to update</th><th>how to verify</th></tr>
-      <tr><td>CLI (TS + Python)</td><td><code>package.json:version</code> and <code>pyproject.toml:version</code></td><td>npm/pip registry, plus <code>Formula/agent-harness.rb:version + sha256</code></td><td><code>npm update -g</code> / <code>brew upgrade</code> / <code>pip install -U</code></td><td><code>harness --version</code></td></tr>
-      <tr><td>Skills</td><td><code>SKILL.md:version</code> (semver per skill)</td><td><code>.harness/config.json:skills.{name}.version + sha256</code></td><td><code>harness skill add owner/repo</code> again, then <code>harness doctor --fix</code></td><td><code>harness skill verify my-skill</code></td></tr>
-      <tr><td>Instincts</td><td><code>hook.json</code> + script content</td><td><code>.harness/config.json</code> + transpiled <code>.claude/settings.json:hooks</code> etc.</td><td><code>harness doctor --fix</code> after pulling</td><td><code>harness doctor --strict</code></td></tr>
-      <tr><td>Formula</td><td>git tag <code>vX.Y.Z</code> + tarball sha256</td><td><code>Formula/agent-harness.rb: sha256</code></td><td><code>./scripts/bump-brew.sh X.Y.Z</code></td><td><code>brew info agent-harness</code></td></tr>
-      <tr><td>Memory schema</td><td><code>memory/MEMORY.md</code> structure</td><td>your repo</td><td>manual, keep &lt;8k</td><td><code>wc -w memory/MEMORY.md</code></td></tr>
-    </table>
-    <h3>Per-project harness (after global upgrade)</h3>
-    <p>Global binary and per-project harness are separate. After updating the global <code>harness</code>, you need to re-transpile in each project:</p>
-    <pre><code>cd your-project
-harness --version  # new version?
-harness doctor --fix      # re-transpile adapters, update pinned shas
-git status
-git diff  # review what changed — often .claude/skills and opencode.json
-git diff .harness/config.json  # pinned versions
-git add -A && git commit -m "bump harness to 0.1.x"</code></pre>
-    <p>If a skill version bumped, <code>doctor --fix</code> will update the transpiled copies in <code>.claude/skills/</code> etc. and the pinned sha in <code>.harness/config.json</code>. Review with <code>git diff</code> before committing — a skill update can change prompts.</p>
-    <h3>When to run doctor and how to interpret</h3>
-    <pre><code>harness doctor         # human-readable, shows ok / warn per area
-harness doctor --fix   # fixes in place, overwrites generated files
-harness doctor --strict # fails with exit 1 on any drift, for CI
-# example output
-# [harness] ok - skills: 4 found
-# [harness] ok - instincts: 4 hooks
-# [harness] ok - memory: MEMORY.md 2.1k tokens
-# [harness] ok - security: no secrets in staged
-# [harness] ok - adapters: claude, opencode, codex, cursor in sync</code></pre>
-    <h3>Breaking changes on 0.x</h3>
-    <p>On 0.x, minor bumps (0.1.0 → 0.2.0) may change <code>.harness/config.json</code> shape, hook event names, or skill frontmatter. Patch (0.1.0 → 0.1.1) is safe. Check the changelog at <a href="#changelog">Changelog</a> and GitHub Releases, and run <code>harness doctor --strict</code> locally before pushing. If doctor flags drift after an upgrade, that's expected — run <code>--fix</code> and commit the result.</p>
-    <h3>Pinning and staying behind</h3>
-    <p>If you want to stay on an old version (e.g. you rely on a skill that changed), pin in your project's <code>package.json</code> or <code>pyproject.toml</code> and don't run <code>harness upgrade</code>. But you'll miss security fixes, so pin only if you have a reason. Document the pin in <code>memory/MEMORY.md</code> so the agent knows.</p>
-    <div class="callout"><strong>Tip:</strong> After any upgrade, run <code>harness bench --quick</code> to ensure perf didn't regress. If it did, check <code>docs/performance.md</code> for what changed.</div>
+    <p>Check for a newer build with <code>harness upgrade --check</code>. Use <code>harness upgrade</code> to apply it. Source checkouts must be clean and on the official <code>main</code> branch. Restart the CLI after updating.</p>
+    <p>For existing Homebrew and apt installations, use the <a href="#brew">legacy upgrade instructions</a>. Check your project with <code>harness doctor</code> after upgrading.</p>
     <div class="pager">
       <a href="#environment"><span>← Previous</span><strong>Environment</strong></a>
       <a href="#uninstalling"><span>Next →</span><strong>Uninstalling</strong></a>
@@ -1994,12 +1769,9 @@ Structure: skills/ instincts/ memory/ security/ research/ adapters/ Formula/ src
     <h3>Warm tier — the 15% that loads on keyword</h3>
     <p>Warm loads only when the prompt contains its keywords. That's how you keep cold start small but still have deep context when needed. Put brew notes in warm and trigger on "brew" in the prompt. That way <code>warm.md</code> only loads when you ask about brew, saving ~4k tokens otherwise.</p>
     <pre><code># memory/tiers/warm.md
-Keywords: brew, formula, tap, bottle, homebrew, bump-brew
-Brew: Formula/agent-harness.rb uses Language::Node.std_npm_install_args, bump via scripts/bump-brew.sh
-Tap: single-repo, brew tap TheElephantCoder/agent-harness, then brew install agent-harness
-Head: brew install --HEAD TheElephantCoder/agent-harness/agent-harness
-Cache: brew --cache, rm -rf $(brew --cache)/agent-harness--*
-Bottle: builds from source via npm, no bottle needed, &lt;30s</code></pre>
+Keywords: installer, upgrade, release
+Install from the script or a source checkout.
+Check the current build with harness --version.</code></pre>
     <h3>Cold tier — the 5% you read explicitly</h3>
     <p>Cold is explicit read only. Put deep history, old ADRs, or per-feature notes there. Agent only reads it if you tell it to: <code>read memory/tiers/cold/old-decisions.md</code>. That's intentional — cold can be unbounded without affecting cold start.</p>
     <pre><code>memory/tiers/cold/
@@ -2522,7 +2294,7 @@ time python3 src/harness/cli.py doctor --fix</code></pre>
     <p>For Node hooks, you can use <code>node --inspect</code> or <code>clinic</code>, but it's rarely needed — shell hooks are simple enough that <code>time</code> and <code>bash -x</code> are usually enough. Keep hooks shell-first to avoid needing Node profiling at all.</p>
     <div class="pager">
       <a href="#benchmarking"><span>← Previous</span><strong>Benchmarking</strong></a>
-      <a href="#brew"><span>Next →</span><strong>Brew</strong></a>
+      <a href="#brew"><span>Next →</span><strong>Legacy packages</strong></a>
     </div>
 
 
@@ -2629,19 +2401,8 @@ git push origin main  # if you deploy on push via GitHub Actions</code></pre>
       <tr><td>env vars</td><td>Vercel env, Doppler, 1Password</td><td>block secrets at commit, not manage them</td></tr>
       <tr><td>release</td><td>GitHub Releases, tags</td><td>bump brew sha after tag</td></tr>
     </table>
-    <h3>Deploying harness itself — releasing a new version</h3>
-    <p>Harness is installed via npm/brew/pip, not deployed to your infra. To release a new version of harness itself:</p>
-    <pre><code>git tag v0.1.1
-git push origin v0.1.1
-# wait for GitHub tarball to appear (a few seconds)
-./scripts/bump-brew.sh 0.1.1
-git add Formula/agent-harness.rb
-git commit -m "bump brew to v0.1.1"
-git push origin main
-# or via GitHub Actions
-# Actions → brew → Run workflow → version 0.1.1
-# also runs automatically on release: published</code></pre>
-    <p>Users then update via <code>npm update -g</code>, <code>brew upgrade</code>, or <code>pip install -U</code>.</p>
+    <h3>CLI releases</h3>
+    <p>See <a href="https://github.com/TheElephantCoder/agent-harness/releases">published versions</a> and <a href="#upgrading">upgrade instructions</a>.</p>
     <div class="pager">
       <a href="#migration"><span>← Previous</span><strong>Migration</strong></a>
       <a href="#cicd"><span>Next →</span><strong>CI/CD</strong></a>
@@ -2840,12 +2601,12 @@ btn.addEventListener('click',()=>{
     </ul>
     <h3>Improving a11y</h3>
     <p>If you find an a11y issue (contrast, keyboard trap, missing alt, focus not visible), open an issue with the page URL, browser and screen reader you used, and steps to repro. Small PRs that add <code>alt</code>, <code>aria</code> or focus styles are welcome. Check with <code>axe</code> or Lighthouse:</p>
-    <pre><code>npx @axe-core/cli https://theelephantcoder.github.io/agent-harness/
-npx @axe-core/cli https://theelephantcoder.github.io/agent-harness/docs/
+    <pre><code>npx @axe-core/cli https://theelephantcoder.com/agent-harness/
+npx @axe-core/cli https://theelephantcoder.com/agent-harness/docs/
 # or Lighthouse in Chrome DevTools → Lighthouse → Accessibility
 # or
 npm install -g lighthouse
-lighthouse https://theelephantcoder.github.io/agent-harness/ --only-categories=accessibility --view</code></pre>
+lighthouse https://theelephantcoder.com/agent-harness/ --only-categories=accessibility --view</code></pre>
     <h3>Known limitations</h3>
     <ul>
       <li>Code blocks are not line-wrapped, so screen readers read them as long lines — that's intentional for code.</li>
@@ -2905,7 +2666,6 @@ THE SOFTWARE.</code></pre>
       <tr><td>plans</td><td>Implementation plan in <code>research/plans/&lt;task&gt;.md</code> awaiting approval.</td></tr>
       <tr><td>doctor</td><td><code>harness doctor</code> — checks skills, hooks, memory, adapters, security.</td></tr>
       <tr><td>bench</td><td><code>harness bench</code> — measures cold start, tokens, tool calls, hook latency.</td></tr>
-      <tr><td>tap</td><td>Homebrew tap — this repo itself, so <code>brew tap TheElephantCoder/agent-harness</code> works.</td></tr>
     </table>
     <p class="muted small" style="margin-top:18px">That’s it. If something’s missing or confusing, open an issue with what you expected to find and where you looked.</p>
     <div class="pager">
