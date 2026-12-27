@@ -19,6 +19,16 @@ check src/harness/cli.ts "VERSION = \"$PKG\""
 check src/harness/cli.py "VERSION = \"$PKG\""
 check pyproject.toml "version = \"$PKG\""
 
+check dist/harness/cli.js "VERSION = \"$PKG\""
+if ! node -e '
+  const lock = require("./package-lock.json");
+  const version = require("./package.json").version;
+  if (lock.version !== version || lock.packages[""].version !== version) process.exit(1);
+'; then
+  echo "[versions] mismatch in package-lock.json, want $PKG" >&2
+  fail=1
+fi
+
 # index.ts must re-export, never duplicate the literal
 if grep -qE 'VERSION = "[0-9]' src/harness/index.ts; then
   echo "[versions] index.ts duplicates VERSION instead of re-exporting" >&2
