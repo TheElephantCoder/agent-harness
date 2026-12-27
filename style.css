@@ -91,8 +91,8 @@ a{color:inherit}
 @media (min-width:700px){.hero-actions .btn{flex:0 0 auto}}
 .btn{display:inline-flex;align-items:center;justify-content:center;height:40px;padding:0 18px;background:var(--accent);color:var(--bg);border-radius:999px;text-decoration:none;font-weight:600;font-size:14px;border:1px solid var(--accent)}
 .btn.ghost{background:transparent;color:var(--fg)}
-.install{margin-top:26px;display:flex;align-items:center;gap:10px;background:var(--fg);color:var(--bg);border-radius:12px;padding:12px 14px;max-width:520px;min-width:0}
-.install code{flex:1;min-width:0;font-family:ui-monospace, SFMono-Regular, Menlo, monospace;font-size:14px;white-space:nowrap;overflow:auto;-webkit-overflow-scrolling:touch}
+.install{margin-top:26px;display:flex;align-items:center;gap:10px;background:var(--fg);color:var(--bg);border-radius:12px;padding:12px 14px;max-width:700px;min-width:0}
+.install code{flex:1;min-width:0;font-family:ui-monospace, SFMono-Regular, Menlo, monospace;font-size:14px;line-height:1.6;white-space:normal;overflow-wrap:anywhere}
 .dim{opacity:.6}
 .copy{border:0;background:color-mix(in srgb, var(--fg) 12%, #2a2a2a);color:var(--bg);border-radius:8px;padding:6px 10px;font-size:12px;cursor:pointer}
 .copy:hover{filter:brightness(1.15)}
@@ -122,6 +122,8 @@ a{color:inherit}
 .tabs{display:flex;gap:8px;margin:14px 0;overflow-x:auto;-webkit-overflow-scrolling:touch;padding-bottom:4px;scrollbar-width:thin}
 .tab{border:1px solid var(--line);background:var(--card);color:var(--fg);padding:8px 14px;border-radius:999px;font-size:12px;cursor:pointer;white-space:nowrap;flex:0 0 auto;min-height:36px}
 .tab.active{background:var(--fg);color:var(--bg);border-color:var(--fg)}
+.two-col>div{min-width:0}
+.start pre{white-space:pre-wrap;overflow-wrap:anywhere}
 .panel{display:none;min-width:0}
 .panel.active{display:block}
 pre{background:#0f0f0f;color:#eaeaea;border-radius:12px;padding:16px;overflow:auto;border:1px solid #1e1e1e;max-width:100%;-webkit-overflow-scrolling:touch}
