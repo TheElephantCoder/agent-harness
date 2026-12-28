@@ -1,8 +1,8 @@
 class AgentHarness < Formula
   desc "Performance layer for coding agents"
   homepage "https://github.com/TheElephantCoder/agent-harness"
-  url "https://github.com/TheElephantCoder/agent-harness/archive/refs/tags/v0.3.1.tar.gz"
-  sha256 "11939402c763a2c3eb694a419e728095e54ed6447fbb5a93d7d99f6522ac7672"
+  url "https://github.com/TheElephantCoder/agent-harness/archive/refs/tags/v0.4.0.tar.gz"
+  sha256 "cca8993eeabad67458edc0d707e25844d687998fa4480bfb517f6d5c9d1ebc8d"
   license "MIT"
   head "https://github.com/TheElephantCoder/agent-harness.git", branch: "main"
 
@@ -21,7 +21,7 @@ class AgentHarness < Formula
   end
 
   test do
-    assert_match "0.3.1", shell_output("#{bin}/harness --version")
+    assert_match "0.4.0", shell_output("#{bin}/harness --version")
     system bin/"harness", "doctor"
   end
 end
