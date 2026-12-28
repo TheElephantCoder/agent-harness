@@ -1,6 +1,6 @@
 # Changelog
 
-## 0.4.0 (unreleased)
+## [0.4.0](https://github.com/TheElephantCoder/agent-harness/releases/tag/v0.4.0) · 2026-12-28
 
 ### Terminal workspace
 
