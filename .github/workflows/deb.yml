@@ -48,11 +48,6 @@ jobs:
         env:
           VERSION: ${{ steps.v.outputs.version }}
       - run: ls -lh dist-deb/
-      - name: upload to release
-        if: github.event_name == 'release'
-        uses: softprops/action-gh-release@v2
-        with:
-          files: dist-deb/*.deb
       - name: upload artifact
         uses: actions/upload-artifact@v4
         with:
@@ -73,6 +68,11 @@ jobs:
         with:
           name: deb
           path: /tmp/debs
+      - name: upload to release
+        uses: softprops/action-gh-release@v2
+        with:
+          files: /tmp/debs/*.deb
+          fail_on_unmatched_files: true
       - name: update apt repo on gh-pages
         run: |
           set -euo pipefail
