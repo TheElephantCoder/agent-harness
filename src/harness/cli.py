@@ -1938,6 +1938,15 @@ def _cost_budget_line(total):
 
 def cmd_cost(arg_list=None):
     arg_list = list(arg_list or [])
+    group = None
+    if "--group" in arg_list:
+        at = arg_list.index("--group")
+        group = arg_list[at + 1] if at + 1 < len(arg_list) else ""
+        if group not in ("dir", "ext") or arg_list.count("--group") != 1:
+            print(json.dumps({"error": "invalid group"}) if "--json" in arg_list
+                  else "[harness] cost - --group needs dir or ext")
+            return False
+        del arg_list[at:at + 2]
     budget = None
     if "--budget" in arg_list:
         at = arg_list.index("--budget")
@@ -1959,11 +1968,22 @@ def cmd_cost(arg_list=None):
     target = paths[0] if paths else "."
     r = cost_rows(os.getcwd(), target, "--all" in arg_list)
     within = budget is None or r["total"] <= budget
+    totals = {}
+    if group:
+        for file in r["rows"]:
+            name = (os.path.dirname(file["rel"]) or ".") if group == "dir" else (
+                os.path.splitext(file["rel"])[1].lower() or "(none)")
+            row = totals.setdefault(name, {"name": name, "tokens": 0, "count": 0})
+            row["tokens"] += file["tokens"]
+            row["count"] += 1
+    groups = sorted(totals.values(), key=lambda x: (-x["tokens"], x["name"]))
     if "--json" in arg_list:
         report = {"target": target, "total": r["total"], "files": r["rows"],
                   "skippedBinary": r["binary"], "skippedLarge": r["large"]}
         if r.get("target_unavailable"):
             report["error"] = "cannot inspect target"
+        if group:
+            report.update(group=group, groups=groups)
         if budget is not None:
             report.update(budget=budget, withinBudget=within and "error" not in report)
         print(json.dumps(report))
@@ -1978,12 +1998,16 @@ def cmd_cost(arg_list=None):
         return True
     n = len(r["rows"])
     print(f"[harness] cost - {target} ({n} file{'s' if n != 1 else ''})")
-    for row in r["rows"][:r["shown"]]:
-        print(f"  ~{fmt_tok(row['tokens'])}  {row['rel']}")
-    rest = n - r["shown"]
-    if rest:
-        rest_tok = sum(row["tokens"] for row in r["rows"][r["shown"]:])
-        print(f"  ... +{rest} more files, ~{fmt_tok(rest_tok)} tokens (--all shows them)")
+    if group:
+        for row in groups:
+            print(f"  ~{fmt_tok(row['tokens'])}  {row['name']} ({row['count']})")
+    else:
+        for row in r["rows"][:r["shown"]]:
+            print(f"  ~{fmt_tok(row['tokens'])}  {row['rel']}")
+        rest = n - r["shown"]
+        if rest:
+            rest_tok = sum(row["tokens"] for row in r["rows"][r["shown"]:])
+            print(f"  ... +{rest} more files, ~{fmt_tok(rest_tok)} tokens (--all shows them)")
     if r["binary"] + r["large"]:
         print(f"  ... {r['binary']} binary, {r['large']} oversize file{'s' if r['large'] != 1 else ''} skipped")
     print(_cost_budget_line(r["total"]))

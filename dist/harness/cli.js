@@ -65,7 +65,7 @@ usage: harness <command> [options]
   optimize                                       prune memory, repair, report savings
   optimizations [enable|disable] [name|all]      list, toggle optimizations
   map                                            index repo to .harness/MAP.md
-  cost [path] [--all] [--json] [--budget N]                            token estimate per file vs load budgets
+  cost [path] [--all] [--json] [--budget N] [--group dir|ext]                            token estimate per file vs load budgets
   skill <list|search|info|add|remove|verify|lint|update> ... list, search, show, fetch, check, refresh skills
   memory <show|prune|sync|edit|stats|search|backup> [note] show, prune, append, edit, inspect MEMORY.md
   instinct <list|enable|disable|test> [name]     list, toggle, run hooks
@@ -3581,6 +3581,17 @@ function costBudgetLine(total) {
 }
 function cmdCost(flags) {
     flags = [...flags];
+    const groupAt = flags.indexOf("--group");
+    let group;
+    if (groupAt >= 0) {
+        group = flags[groupAt + 1];
+        if (!["dir", "ext"].includes(group) || flags.lastIndexOf("--group") !== groupAt) {
+            console.log(flags.includes("--json") ? JSON.stringify({ error: "invalid group" }) :
+                "[harness] cost - --group needs dir or ext");
+            return false;
+        }
+        flags.splice(groupAt, 2);
+    }
     const at = flags.indexOf("--budget");
     let budget;
     if (at >= 0) {
@@ -3595,19 +3606,30 @@ function cmdCost(flags) {
     }
     const bad = flags.find((f) => f.startsWith("--") && f !== "--all" && f !== "--json");
     if (bad) {
-        console.log(`[harness] cost - unknown flag ${bad} (harness cost [path] [--all] [--json] [--budget N])`);
+        console.log(`[harness] cost - unknown flag ${bad} (harness cost [path] [--all] [--json] [--budget N] [--group dir|ext])`);
         return false;
     }
     const paths = flags.filter((arg) => arg !== "--all" && arg !== "--json");
     if (paths.length > 1) {
-        console.log("[harness] cost accepts at most one path (harness cost [path] [--all] [--json] [--budget N])");
+        console.log("[harness] cost accepts at most one path (harness cost [path] [--all] [--json] [--budget N] [--group dir|ext])");
         return false;
     }
     const target = paths[0] ?? ".";
     const r = costReport(process.cwd(), target, flags.includes("--all"));
     const within = budget === undefined || r.total <= budget;
+    const totals = new Map();
+    if (group) {
+        for (const file of r.files) {
+            const name = group === "dir" ? path.dirname(file.rel) : path.extname(file.rel).toLowerCase() || "(none)";
+            const row = totals.get(name) ?? { name, tokens: 0, count: 0 };
+            row.tokens += file.tokens;
+            row.count++;
+            totals.set(name, row);
+        }
+    }
+    const groups = [...totals.values()].sort((a, b) => b.tokens - a.tokens || Buffer.compare(Buffer.from(a.name), Buffer.from(b.name)));
     if (flags.includes("--json")) {
-        const report = { target, ...(budget === undefined ? {} : { budget, withinBudget: within && !r.targetUnavailable }), total: r.total, files: r.files, skippedBinary: r.skippedBinary,
+        const report = { target, ...(group ? { group, groups } : {}), ...(budget === undefined ? {} : { budget, withinBudget: within && !r.targetUnavailable }), total: r.total, files: r.files, skippedBinary: r.skippedBinary,
             skippedLarge: r.skippedLarge, ...(r.targetUnavailable ? { error: "cannot inspect target" } : {}) };
         console.log(JSON.stringify(report));
         return !r.targetUnavailable && within;
@@ -3624,13 +3646,19 @@ function cmdCost(flags) {
         return true;
     }
     console.log(`[harness] cost - ${target} (${r.files.length} file${r.files.length === 1 ? "" : "s"})`);
-    for (const f of r.files.slice(0, r.shown)) {
-        console.log(`  ~${fmtTok(f.tokens)}  ${f.rel}`);
+    if (group) {
+        for (const row of groups)
+            console.log(`  ~${fmtTok(row.tokens)}  ${row.name} (${row.count})`);
     }
-    const rest = r.files.length - r.shown;
-    if (rest > 0) {
-        const restTok = r.files.slice(r.shown).reduce((n, f) => n + f.tokens, 0);
-        console.log(`  ... +${rest} more files, ~${fmtTok(restTok)} tokens (--all shows them)`);
+    else {
+        for (const f of r.files.slice(0, r.shown)) {
+            console.log(`  ~${fmtTok(f.tokens)}  ${f.rel}`);
+        }
+        const rest = r.files.length - r.shown;
+        if (rest > 0) {
+            const restTok = r.files.slice(r.shown).reduce((n, f) => n + f.tokens, 0);
+            console.log(`  ... +${rest} more files, ~${fmtTok(restTok)} tokens (--all shows them)`);
+        }
     }
     if (r.skippedBinary + r.skippedLarge > 0) {
         console.log(`  ... ${r.skippedBinary} binary, ${r.skippedLarge} oversize file${r.skippedLarge === 1 ? "" : "s"} skipped`);

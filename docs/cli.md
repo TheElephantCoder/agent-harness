@@ -10,7 +10,7 @@ harness bench [--compare] [--quick]
 harness optimize
 harness optimizations [enable|disable] [name|all]
 harness map
-harness cost [path] [--all] [--json] [--budget N]
+harness cost [path] [--all] [--json] [--budget N] [--group dir|ext]
 harness skill <list|search|info|add|remove|verify|lint|update> ...
 harness memory <show|prune|sync|edit|stats|search|backup> [note]
 harness instinct <list|enable|disable|test> [name]
@@ -128,6 +128,8 @@ harness cost --all
 `harness cost --json docs` returns every file with its relative path (`rel`) and estimated `tokens`, plus the total and skip counts. Missing paths produce an error object and a nonzero exit code.
 
 Use `harness cost docs --budget 8000 --json` in CI. Totals above the limit exit 1. Equality passes. The report includes `budget` and `withinBudget`. A limit covers readable files, so also check skipped file counts.
+
+Use `--group dir` for each containing directory or `--group ext` for case-insensitive extensions. Groups show total tokens and file count. JSON retains the underlying rows.
 
 The default view shows up to 12 rows. `--all` removes that display limit. The estimates assume four characters per token. These are comparisons with context budgets, not model billing records.
 

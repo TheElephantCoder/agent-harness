@@ -95,7 +95,7 @@ harness bench [--compare] [--quick]
 harness optimize
 harness optimizations [enable|disable] [name|all]
 harness map
-harness cost [path] [--all] [--json] [--budget N]
+harness cost [path] [--all] [--json] [--budget N] [--group dir|ext]
 harness skill <list|search|info|add|remove|verify|lint|update> ...
 harness memory <show|prune|sync|edit|stats|search|backup> [note]
 harness instinct <list|enable|disable|test> [name]

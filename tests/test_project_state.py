@@ -1071,3 +1071,16 @@ def test_cost_budget_checks_whole_report(harness, tmp_path):
     assert "14 tokens over" in harness("cost", "--budget", "0", status=1)
     for args in [(), ("-1",), ("5.2",), ("2", "--budget", "5")]:
         assert "error" in json.loads(harness("cost", "--json", "--budget", *args, status=1))
+
+
+def test_cost_group_totals(harness, tmp_path):
+    (tmp_path / "lib").mkdir()
+    for name in ("lib/a.py", "lib/b.PY", "LICENSE"):
+        (tmp_path / name).write_text("hello")
+    for mode, names in (("dir", ["lib", "."]), ("ext", [".py", "(none)"])):
+        data = json.loads(harness("cost", "--group", mode, "--json", "--budget", "6"))
+        assert data["groups"] == [{"name": names[0], "tokens": 4, "count": 2},
+                                  {"name": names[1], "tokens": 2, "count": 1}]
+        assert data["withinBudget"]
+    assert "lib (2)" in harness("cost", "--group", "dir")
+    harness("cost", "--group", "unknown", status=1)
