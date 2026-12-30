@@ -3,6 +3,7 @@ from concurrent.futures import ThreadPoolExecutor
 import json
 import os
 from pathlib import Path
+import re
 import subprocess
 import sys
 
@@ -1005,3 +1006,30 @@ def test_session_hook_reads_synced_project_notes(harness, tmp_path):
     assert hydrate().splitlines().count("line") == 200
     memory.unlink()
     assert "old project notes" in hydrate()
+
+
+def test_documented_adapter_outputs(harness, tmp_path):
+    root = Path(__file__).resolve().parents[1]
+    adapters = [json.loads(p.read_text()) for p in sorted((root / "adapters").glob("*/adapter.json"))]
+    reference = (root / "docs/adapters.md").read_text()
+    harness("init", "--harness", ",".join(a["name"] for a in adapters))
+    for adapter in adapters:
+        row = next(line for line in reference.splitlines() if line.startswith(f"| `{adapter['name']}` |"))
+        for key in ("skillPath", "hookPath"):
+            assert f"`{adapter[key]}`" in row
+            assert (tmp_path / adapter[key]).exists()
+
+    guide = (root / "docs/cli.md").read_text()
+    examples = dict(re.findall(r"### `([^`]+\.json)`\n\n```json\n(.*?)\n```", guide, re.S))
+    assert set(examples) == {".claude/settings.json", ".cursor/hooks.json", ".codex/hooks.json",
+                             ".kiro/hooks/session-hydrate.json", ".kiro/hooks/pre-tool-guard.json",
+                             ".kiro/hooks/post-tool-check.json"}
+    for path, example in examples.items():
+        assert json.loads((tmp_path / path).read_text()) == json.loads(example), path
+    hooks = json.loads(examples[".claude/settings.json"])["hooks"]
+    assert {event: groups[0]["hooks"][0]["timeout"] for event, groups in hooks.items()} == {
+        "SessionStart": 15, "PreToolUse": 5, "PostToolUse": 5,
+    }
+    cline = (tmp_path / ".clinerules/00-harness-instincts.md").read_text()
+    scripts = re.findall(r"`([^`]+\.sh)`", cline)
+    assert scripts and all((tmp_path / script).is_file() for script in scripts)

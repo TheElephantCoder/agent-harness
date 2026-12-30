@@ -1,10 +1,10 @@
 {
   "name": "opencode",
-  "displayName": "Opencode",
+  "displayName": "OpenCode",
   "skillPath": ".opencode/skills",
   "hookPath": ".opencode/plugins/harness.js",
   "memoryPath": "MEMORY.md",
   "agentsPath": "AGENTS.md",
   "transpile": "./transpile.sh",
-  "notes": "Hooks ship as a local plugin (tool.execute.before runs guard, throw-to-block; tool.execute.after runs check). Session hydration via AGENTS.md, which opencode reads natively."
+  "notes": "The local plugin runs the pre-tool guard and post-edit formatter. It does not register session hydration."
 }

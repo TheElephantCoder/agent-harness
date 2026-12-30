@@ -1,70 +1,52 @@
 # CLI
 
-```
+Run commands from the project root. `harness --version` prints the installed version. `harness --help` lists commands and flags.
+
+```text
 harness init [--harness <name>] [--auto] [--migrate] [--dry-run] [--force]
 harness doctor [--fix] [--strict] [--json]
 harness status
 harness bench [--compare] [--quick]
 harness optimize
+harness optimizations [enable|disable] [name|all]
 harness map
-harness skill <list|search|info|add|remove|verify|lint|update> [query|name|repo]
+harness cost [path] [--all]
+harness skill <list|search|info|add|remove|verify|lint|update> ...
 harness memory <show|prune|sync|edit|stats|search|backup> [note]
 harness instinct <list|enable|disable|test> [name]
-harness research [query|search|remove] [...]
+harness research [query|search|remove] ...
 harness security <audit|scan> [--staged]
 harness adapter <list|add|remove> [name]
 harness upgrade [--check]
 harness gui [--port <n>]
 ```
 
-Run `harness` with no args on a terminal to open the interactive menu: every command as a picker entry (with guided prompts for arguments), looping until you pick Quit. With arguments (`harness doctor --fix`), it just runs the action directly. Menu numbers with two digits work when typed quickly in sequence. The welcome screen centers itself to the terminal width.
+## Interactive menu
 
-`harness gui [--port <n>]` starts a local web GUI on 127.0.0.1 (default port 5000): an Overview front page with project health; a Commands page that is a real terminal (a PTY on the server, so arrows and Tab work) with two modes: menu, already running the interactive harness, and shell, a plain login bash in the project — up to 3 sessions; an Agents page that runs the same CLI underneath; Memory (read plus sync-a-note) and Skills (search, lint, list) pages; a read-only Project page; an Activity log with JSON export; and a Settings page with nineteen themes (Regular default) plus appearance toggles (compact cards, reduce motion), run confirmations, remember-last-page, and log-size controls. A Ctrl/Cmd+K command palette jumps to pages or runs quick commands. Only read-only commands and `upgrade --check` are exposed over HTTP; everything else stays in the terminal.
+Run `harness` in a terminal. Tab or Shift+Tab switches sections, arrow keys move, Enter selects and Esc goes back. Click a row or type part of its name to find it. Use `harness --plain` for a line-based interface and `harness --reduced-motion` to skip the animation. See [updating](#upgrade) for the update callout.
 
-Anything not listed here prints `not implemented yet`. Every number the CLI prints comes from a measurement it just took. Token counts are estimates (~4 chars each) and always shown with a `~`.
+## gui
+
+`harness gui` serves the current project on `127.0.0.1`. It starts at port 5000 or the value of `--port` and tries up to ten ports. Open the address it prints. Use the Node build for the web server.
+
+Inspect files, skills, memory and activity. Ctrl+K or Cmd+K opens Find command. You can append a memory note, so treat this as a project editor. Use a terminal for shell access and installing updates. Stop the server with Ctrl+C.
 
 ## init
 
-Installs the harness into the current project. Never overwrites existing files.
-
 ```bash
-harness init --auto                   # detect harnesses from project files, install those
-harness init --harness claude         # install for one harness
-harness init --harness claude,opencode
-harness init --migrate                # fill in files added since you last ran init
+harness init --auto --dry-run
+harness init --harness claude,codex
+harness init --migrate
+harness init --harness cursor --migrate
 ```
 
-What it writes: `AGENTS.md`, `MEMORY.md` (plus per-harness copies like `.kiro/AGENTS.md` when needed), skills in each adapter's native format (table below), hook scripts under `.harness/hooks/`, and a manifest at `.harness/config.json` that `doctor` verifies.
+Choose a single adapter or a comma-separated list. Auto-detection uses [project markers](adapters.md). An empty project gets the shared files even without a match. Use `--harness generic` to include plain skill files.
 
-Skill formats per harness (each verified against that tool's docs):
-
-- claude, opencode, codex, kiro-cli, generic: verbatim `<skillPath>/<name>/SKILL.md` (codex uses the current `.agents/skills` repo scope)
-- cursor: `<name>.mdc` with `description` + `alwaysApply: false` (agent-requested; plain `.md` is ignored by Cursor)
-- kiro-desktop: `<name>.md` steering files with `inclusion: auto` + name/description
-- cline: flat `<name>.md` rules in `.clinerules/` plus `00-harness-instincts.md`
-- aider: all skills concatenated into `CONVENTIONS.md`
-
-Hook auto-wiring (each verified against that tool's docs, written only when absent,
-never merged into existing files):
-
-- claude: `.claude/settings.json` (SessionStart/PreToolUse/PostToolUse/PreCommit, ms timeouts)
-- cursor: `.cursor/hooks.json` v1 (sessionStart/preToolUse/afterFileEdit, exit 2 blocks, seconds)
-- kiro-cli, kiro-desktop: `.kiro/hooks/session-hydrate.json` (SessionStart + Agent Spawn),
-  `pre-tool-guard.json` (Pre Tool Use), `post-tool-check.json` (Post Tool Use), seconds.
-  Blocking there depends on Kiro honoring non-zero exits.
-- opencode: `.opencode/plugins/harness.js` (tool.execute.before runs guard and throws
-  to block, proven live; .after runs check; session hydration via AGENTS.md)
-- codex: `.codex/hooks.json` (SessionStart/PreToolUse/PostToolUse, exit 2 + stderr
-  blocks, seconds, git-rooted commands; review with `/hooks` on first run)
-- aider: `.aider.conf.yml` with `read: CONVENTIONS.md`
-- cline: instincts ship inside `.clinerules/` as `00-harness-instincts.md` (no hooks system)
-- generic: scripts under `.harness/hooks/`, nothing to wire into
-
-`init` never edits an existing config file; it prints a merge pointer instead.
-
-`--migrate` adds missing files without touching anything already there. Running plain `init` twice errors out and tells you to use `--migrate`.
-
-`--dry-run` prints what would be written (`+`), overwritten (`!`), or skipped (`=`) and writes nothing. `--force` reinstalls everything init owns but keeps files you edited (tracked files whose content drifted from the manifest hash are reported and left alone).
+- `--dry-run` previews what would be created (`+`), overwritten (`!`) or skipped (`=`).
+- A first install seeds `AGENTS.md` and `MEMORY.md`, copies scripts to `.harness/hooks/` and records installed paths in `.harness/config.json`. The default settings also generate `.harness/MAP.md`.
+- Repeating plain `init` fails on an initialized project. Use `--migrate` to add missing files and refresh the managed map.
+- `--force` can replace unchanged managed files. It preserves existing memory, untracked user files and edited copies. Keep edits to the generated map elsewhere because map generation can replace it.
+- Existing tool settings are left for [manual merging](#claude-settings-merge). Review the generated commands before trusting them. A successful install alone does not establish that your editor has loaded the hooks.
 
 ## doctor
 
@@ -93,7 +75,9 @@ missing, never as failures. Also a menu entry.
 
 ## bench
 
-Measures real costs and saves a baseline to `.harness/bench.json`:
+Runs the installed hook scripts and replaces `.harness/bench.json`. The post-edit hook can format unstaged tracked files. Benchmark in a clean checkout. For task-level token usage, see the [A/B protocol](benchmarks.md#compare-on-your-own-project).
+
+Local measurements include
 
 - cold-start: time to spawn the CLI (`want <1500ms`)
 - hooks: each hook script executed (3 runs, 1 with `--quick`), mean ms plus exit code
@@ -106,86 +90,44 @@ Measures real costs and saves a baseline to `.harness/bench.json`:
 
 ## optimize
 
-The part that actually cuts cost:
-
-- prunes `MEMORY.md` to a 2k token budget, appending overflow to `MEMORY.archive.md` (nothing is deleted, the archive keeps growing)
-- repairs hook executables
-- prints the skill cost table with the largest skill
-- unloads resident ollama runners (SIGTERM, SIGKILL stragglers), reporting
-  freed RAM; only ollama-managed runners are touched, the server stays up,
-  next inference reloads transparently
-
-`harness memory prune` does the same prune. Exits 1 only when the prune itself fails.
+**Check for active Ollama work first.** This command can terminate local model runners and interrupt inference. It also handles memory pruning and archive rotation, checks executable permissions, measures hooks when enabled and reports skill sizes. Use `harness memory prune` for memory maintenance alone.
 
 ## optimizations
 
-Local-model cost controls, all on by default. Stored per project in
-`.harness/config.json` (`optimizations: {name: bool}`, `disabledByPerf: [...]`).
-`init` writes defaults; `migrate` never resets your choices.
-
 ```bash
-harness optimizations                  # status table with scopes
-harness optimizations disable map-index
-harness optimizations enable all
+harness optimizations
+harness optimizations disable archive-rotate
+harness optimizations enable map-index
 ```
 
-| name           | scope | what it does when on                                                                             |
-| -------------- | ----- | ------------------------------------------------------------------------------------------------ |
-| slim-agents    | ram   | `init` installs slim AGENTS.md (~180 tok) instead of full (~490 tok)                             |
-| prune-memory   | ram   | `optimize`/`sync` keep MEMORY.md within the 2k budget                                            |
-| map-index      | ram   | `init` writes `.harness/MAP.md` file index                                                       |
-| fast-hooks     | cpu   | `optimize` times hooks and disables any averaging over 2s (recorded, `doctor --fix` respects it) |
-| archive-rotate | disk  | `optimize` caps `MEMORY.archive.md` at 500 lines                                                 |
+Settings default to enabled. They are saved in `.harness/config.json`. Use `all` to change them together.
 
-The interactive menu has the same controls under "Manage
-optimizations". Mechanism notes with local measurements: slim-vs-full
-prefill runs ~0.6s vs ~2.6s on qwen2.5-coder:1.5b/M4 (linear ~1ms/token);
-server RAM stays flat across prompt sizes at fixed `num_ctx` (KV
-pre-allocated at load), so the RAM lever is context size plus a matching
-`num_ctx`, not the prompt alone. See `benchmarks.md`.
+| Setting | Effect |
+| --- | --- |
+| `slim-agents` | Selects the short instructions template when creating `AGENTS.md`. |
+| `prune-memory` | Targets roughly 2,000 tokens at sync, prune and optimize. At least the first ten lines are kept when present, even if longer. |
+| `map-index` | Writes the repository map during initialization and migration. |
+| `fast-hooks` | Allows optimize to disable slow hooks averaging over two seconds. |
+| `archive-rotate` | During prune or optimize, retains the last 500 archive lines and drops older lines. Sync alone does not rotate. |
+
+See [memory retention](../memory/README.md) before pruning.
 
 ## map
 
-Deterministic repo index for agents (and humans). Walks source files
-(`.ts` `.js` `.py` `.md` `.json` `.sh`, skips dotfiles, `node_modules`,
-`dist`, `.git`), extracts exported symbols, writes `.harness/MAP.md`:
-
-```bash
-harness map   # 200 files -> ~229-line index, ~2.8k tokens on megabox
-```
-
-Same output byte-for-byte on repeat runs. `init` writes (and `--migrate`
-refreshes) the map automatically; `AGENTS.md` points agents at it before
-exploring. Re-run `map` (or `init --migrate`) after restructuring.
+`harness map` writes `.harness/MAP.md` from the current directory. It indexes up to 200 eligible source files and includes selected symbols. Hidden paths, vendor directories and symlinks are excluded. Regenerate after moving files. Keep hand-written notes outside the generated map.
 
 ## cost
 
-Token estimate per file (or a whole directory) against the load budgets
-harness already enforces. Answers "should this live in memory, in a skill,
-or stay on disk?" before you paste it into context:
-
 ```bash
-harness cost                     # whole repo, largest files first
-harness cost docs/               # one directory
-harness cost notes/big.md        # one file
-harness cost --all               # no 12-row cap
+harness cost
+harness cost docs/
+harness cost README.md
+harness cost --all
 ```
 
-Sample output:
+The default view shows up to 12 rows. `--all` removes that display limit. The estimates assume four characters per token. These are comparisons with context budgets, not model billing records.
 
-```
-[harness] cost - docs (3 files)
-  ~2.1k  docs/cli.md
-  ~0.9k  docs/benchmarks.md
-  ~0.4k  docs/apt.md
-  ~3.4k total - 1.7x the 2k memory budget - 7% of the 50k skills budget - 1.7% of a 200k context
-```
-
-Same 4-chars-per-token basis as `bench` and the memory stats. Binary files
-(NUL byte in the first 8KB) and files over 512KB are skipped and counted in
-a trailer - they never load as context, so they have no honest token cost.
-Dotfiles, symlinks, and vendor dirs (`node_modules`, `dist`, `.git`,
-`.harness`, `coverage`) stay out, same as `map`.
+Directory walks skip binary files detected by a NUL byte in the first 8 KiB and files over 512 KiB. An explicit unsupported file can produce an error. Hidden paths, symlinks and vendor directories are excluded from traversal.
 
 ## skill / instinct / memory / adapter
 
@@ -205,8 +147,8 @@ harness instinct list     # hook scripts with exec bit
 harness instinct disable guard   # chmod -x matching hooks (enable reverses)
 harness instinct test guard      # run matching hooks now, print ms + exit
 harness memory show       # print MEMORY.md
-harness memory sync "note"  # append a dated note, re-prune to budget
-harness memory prune      # same prune as optimize
+harness memory sync "note"  # append a dated note, prune if enabled
+harness memory prune      # apply pruning and archive rotation settings
 harness memory edit       # open MEMORY.md in $EDITOR (terminal only)
 harness memory stats      # tokens, lines, sections (+ archive)
 harness memory search tok # grep MEMORY.md + archive, file:line hits
@@ -219,16 +161,26 @@ harness research          # list captured findings
 harness research search tok  # grep findings (a leading search/remove word is a subcommand, not a query)
 harness research remove NAME # delete a finding stub
 harness security audit    # run security/audit.sh here (scan = --staged)
-harness upgrade --check   # report only: up to date or behind, per install kind
+harness security scan     # limit the audit to staged filenames
 ```
 
 `init` records a sha256 per installed file in `.harness/config.json`
 (plus `addedSkills` pins from `skill add`). `doctor` re-hashes and reports
 missing or modified files. Old manifests without hashes still verify by existence.
 
+`instinct` operates on the installed hook scripts. A project copy or a tool setting can still be active after you change an executable bit. Review [hook behavior](../instincts/README.md) and the [audit scope](../security/README.md).
+
+## upgrade
+
+Run `harness upgrade --check` to check the source associated with your installation. `harness upgrade` attempts an update. Restart the CLI afterwards. A source checkout must be clean and on the official `main` branch to fast-forward. An old package source may lag the [published releases](https://github.com/TheElephantCoder/agent-harness/releases).
+
+The full-screen menu caches the update check for 24 hours. Press Ctrl+U or click **Update available** when offered. Set `NO_UPDATE_NOTIFIER=1` to skip the automatic check.
+
 ## claude settings merge
 
-When `.claude/settings.json` already exists, `init` leaves it alone. Merge the hooks block by hand:
+Compare these entries with your existing `.claude/settings.json`. Keep unrelated keys and add only missing handlers to the corresponding event arrays. Timeouts are in seconds. Older Python-generated settings may contain millisecond values and a `PreCommit` entry. Review those entries manually. Run `harness security scan` separately before committing.
+
+### `.claude/settings.json`
 
 ```json
 {
@@ -240,7 +192,7 @@ When `.claude/settings.json` already exists, `init` leaves it alone. Merge the h
           {
             "type": "command",
             "command": "./.harness/hooks/session-start--hydrate.sh",
-            "timeout": 15000
+            "timeout": 15
           }
         ]
       }
@@ -252,7 +204,7 @@ When `.claude/settings.json` already exists, `init` leaves it alone. Merge the h
           {
             "type": "command",
             "command": "./.harness/hooks/pre-tool--guard.sh",
-            "timeout": 5000
+            "timeout": 5
           }
         ]
       }
@@ -264,19 +216,7 @@ When `.claude/settings.json` already exists, `init` leaves it alone. Merge the h
           {
             "type": "command",
             "command": "./.harness/hooks/post-edit--check.sh",
-            "timeout": 5000
-          }
-        ]
-      }
-    ],
-    "PreCommit": [
-      {
-        "matcher": "*",
-        "hooks": [
-          {
-            "type": "command",
-            "command": "./.harness/hooks/security--audit.sh",
-            "timeout": 10000
+            "timeout": 5
           }
         ]
       }
@@ -287,28 +227,39 @@ When `.claude/settings.json` already exists, `init` leaves it alone. Merge the h
 
 ## cursor / codex / kiro merge snippets
 
-When those config files already exist, `init` leaves them alone. Merge by hand:
+Use the same merge process for these files. Codex commands resolve paths from the Git root. Review the hooks in your tool before enabling them.
+
+### `.cursor/hooks.json`
 
 ```json
-// .cursor/hooks.json (add alongside your existing hooks)
 {
   "version": 1,
   "hooks": {
     "sessionStart": [
-      { "command": ".harness/hooks/session-start--hydrate.sh", "timeout": 15 }
+      {
+        "command": ".harness/hooks/session-start--hydrate.sh",
+        "timeout": 15
+      }
     ],
     "preToolUse": [
-      { "command": ".harness/hooks/pre-tool--guard.sh", "timeout": 5 }
+      {
+        "command": ".harness/hooks/pre-tool--guard.sh",
+        "timeout": 5
+      }
     ],
     "afterFileEdit": [
-      { "command": ".harness/hooks/post-edit--check.sh", "timeout": 5 }
+      {
+        "command": ".harness/hooks/post-edit--check.sh",
+        "timeout": 5
+      }
     ]
   }
 }
 ```
 
+### `.codex/hooks.json`
+
 ```json
-// .codex/hooks.json (review with /hooks on first run)
 {
   "hooks": {
     "SessionStart": [
@@ -317,7 +268,7 @@ When those config files already exist, `init` leaves them alone. Merge by hand:
         "hooks": [
           {
             "type": "command",
-            "command": "bash \"$(git rev-parse --show-toplevel)/.harness/hooks/session-start--hydrate.sh\"",
+            "command": "bash \"$(git rev-parse --show-toplevel)\"/.harness/hooks/session-start--hydrate.sh",
             "timeout": 15
           }
         ]
@@ -329,7 +280,7 @@ When those config files already exist, `init` leaves them alone. Merge by hand:
         "hooks": [
           {
             "type": "command",
-            "command": "bash \"$(git rev-parse --show-toplevel)/.harness/hooks/pre-tool--guard.sh\"",
+            "command": "bash \"$(git rev-parse --show-toplevel)\"/.harness/hooks/pre-tool--guard.sh",
             "timeout": 5
           }
         ]
@@ -341,7 +292,7 @@ When those config files already exist, `init` leaves them alone. Merge by hand:
         "hooks": [
           {
             "type": "command",
-            "command": "bash \"$(git rev-parse --show-toplevel)/.harness/hooks/post-edit--check.sh\"",
+            "command": "bash \"$(git rev-parse --show-toplevel)\"/.harness/hooks/post-edit--check.sh",
             "timeout": 5
           }
         ]
@@ -351,8 +302,9 @@ When those config files already exist, `init` leaves them alone. Merge by hand:
 }
 ```
 
+### `.kiro/hooks/session-hydrate.json`
+
 ```json
-// .kiro/hooks/session-hydrate.json (same shape for guard/check files)
 {
   "version": "v1",
   "hooks": [
@@ -373,6 +325,44 @@ When those config files already exist, `init` leaves them alone. Merge by hand:
         "command": "./.harness/hooks/session-start--hydrate.sh"
       },
       "timeout": 15
+    }
+  ]
+}
+```
+
+### `.kiro/hooks/pre-tool-guard.json`
+
+```json
+{
+  "version": "v1",
+  "hooks": [
+    {
+      "name": "harness pre-tool guard",
+      "trigger": "Pre Tool Use",
+      "action": {
+        "type": "command",
+        "command": "./.harness/hooks/pre-tool--guard.sh"
+      },
+      "timeout": 5
+    }
+  ]
+}
+```
+
+### `.kiro/hooks/post-tool-check.json`
+
+```json
+{
+  "version": "v1",
+  "hooks": [
+    {
+      "name": "harness post-edit check",
+      "trigger": "Post Tool Use",
+      "action": {
+        "type": "command",
+        "command": "./.harness/hooks/post-edit--check.sh"
+      },
+      "timeout": 5
     }
   ]
 }

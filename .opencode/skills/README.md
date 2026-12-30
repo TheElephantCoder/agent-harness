@@ -1,7 +1,5 @@
-# .opencode skills shim
+# OpenCode skills
 
-This directory is populated by `harness init --harness opencode` from `skills/*/SKILL.md`.
+`harness init --harness opencode` copies bundled skills here and installs the tool plugin at `.opencode/plugins/harness.js`. Change bundled sources in [skills](../../skills/README.md). Preview updates with `harness init --harness opencode --force --dry-run`.
 
-Do not edit manually: edit `skills/` and run `harness doctor --fix`.
-
-See `opencode.json` for hook wiring.
+See the [adapter reference](../../docs/adapters.md) for updating an existing project.
