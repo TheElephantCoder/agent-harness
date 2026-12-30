@@ -67,3 +67,14 @@ def test_context_markdown(context, tmp_path):
     assert all(line.startswith("    ") for line in result.splitlines() if line)
     assert not context("route", "--markdown", "--budget", "1", fail=True)
     context("route", "--budget", "2", fail=True)
+
+
+def test_context_json(context, tmp_path):
+    track(tmp_path, **{"z": "one", "a": "zero\none"})
+    data = json.loads(context("one", "--limit", "1", "--json"))
+    assert data == {"matches": 2, "files": [{"path": "a", "line": 2}]}
+    data = json.loads(context("one", "--lines", "1", "--json"))
+    assert data["files"][0]["lines"] == ["zero", "one"]
+    assert data["files"][0]["start"] == 1
+    assert json.loads(context("absent", "--json")) == {"matches": 0, "files": []}
+    context("one", "--json", "--markdown", fail=True)

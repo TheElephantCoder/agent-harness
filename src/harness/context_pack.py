@@ -1,5 +1,6 @@
 """Local context selection shared by the two command-line entry points."""
 import argparse
+import json
 from pathlib import Path
 import stat
 import subprocess
@@ -115,7 +116,9 @@ def run(argv):
     parser.add_argument("--limit", type=int, default=8, metavar="N")
     parser.add_argument("--lines", type=int, choices=range(21), metavar="N",
                         help="show the best match and N surrounding lines (0–20)")
-    parser.add_argument("--markdown", action="store_true", help="write a cited Markdown handoff")
+    formats = parser.add_mutually_exclusive_group()
+    formats.add_argument("--json", action="store_true", help="emit structured results")
+    formats.add_argument("--markdown", action="store_true", help="write a cited Markdown handoff")
     parser.add_argument("--budget", type=int, metavar="N", help="estimated Markdown token limit")
     args = parser.parse_args(argv)
     if args.budget is not None and (not args.markdown or args.budget < 1):
@@ -138,6 +141,10 @@ def run(argv):
             return 1
         sys.stdout.write("".join(markdown(row) for row in selected))
         print(f"{len(selected)} of {len(rows)} matches included", file=sys.stderr)
+        return 0
+    if args.json:
+        files = [{k: v for k, v in row.items() if k != "rank"} for row in rows[:args.limit]]
+        print(json.dumps({"matches": len(rows), "files": files}))
         return 0
     for row in rows[:args.limit]:
         print(f"{row['path']}:{row['line']}")
