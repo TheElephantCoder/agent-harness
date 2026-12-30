@@ -161,7 +161,7 @@ harness research          # list captured findings
 harness research search tok  # grep findings (a leading search/remove word is a subcommand, not a query)
 harness research remove NAME # delete a finding stub
 harness security audit    # run security/audit.sh here (scan = --staged)
-harness security scan     # limit the audit to staged filenames
+harness security scan     # inspect staged Git blobs
 ```
 
 `init` records a sha256 per installed file in `.harness/config.json`

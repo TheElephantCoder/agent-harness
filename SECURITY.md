@@ -1,21 +1,7 @@
-# Security
+# Reporting a vulnerability
 
-## Supported versions
+Contact `@theelephantcoder` privately on Discord. GitHub issues are public. Leave exploit details, credentials and private logs out of public reports.
 
-| Version | Supported |
-| ------- | --------- |
-| 0.1.x   | yes       |
+Include the affected version or commit, operating system, frontend, impact and steps to reproduce with synthetic data. Mention whether you would like credit. The maintainer aims to respond within a few days.
 
-## Reporting
-
-DM `@theelephantcoder` on Discord or open a GitHub issue. If you open an issue, note that it's a private vuln and I'll handle it from there.
-
-Include what it is, how bad it is, and steps to repro if you have them.
-
-I'll try to respond within a couple days. Critical fixes usually go out within a week. Happy to credit you if you want, or keep it private.
-
-## What counts
-
-Prompt injection bypasses, secret leakage through memory or logs, sandbox escapes, sketchy skill supply chain stuff.
-
-Full policy is in `security/policy.md`.
+Check the [latest release](https://github.com/TheElephantCoder/agent-harness/releases/latest) when reporting. See [the security policy](security/policy.md) and [scanner coverage](security/README.md).
