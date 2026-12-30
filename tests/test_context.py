@@ -112,3 +112,18 @@ def test_context_changed(context, tmp_path):
     assert context("new", "--changed").strip() == "edit:1"
     context("--changed", "--staged", fail=True)
     context(fail=True)
+
+
+@pytest.mark.parametrize("ending", ["\n", "\r\n", "\r"])
+def test_context_cites_source_lines_across_control_characters(context, tmp_path, ending):
+    body = ending.join(["section\fheading", "retry\vpayment", "end\u2028note", ""])
+    track(tmp_path, **{"billing.txt": body})
+    args = ["payment", "--lines", "2"]
+    result = json.loads(context(*args, "--json"))
+    assert result["files"] == [{
+        "path": "billing.txt", "line": 2, "start": 1,
+        "lines": ["section heading", "retry payment", "end note"],
+    }]
+    staged = context(*args, "--staged", "--markdown")
+    assert "billing.txt:2\n" in staged
+    assert "2 | retry payment\n" in staged

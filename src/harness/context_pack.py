@@ -91,7 +91,9 @@ def rank(path, text, terms, radius):
     path_hits = sum(term in name for term in matches)
     count = sum(min(10, content.count(term)) for term in matches)
     score = (len(matches), path_hits, count)
-    lines = text.splitlines()
+    # splitlines() also splits on form feeds and other inline separators.
+    normalized = text.replace("\r\n", "\n").replace("\r", "\n")
+    lines = normalized.removesuffix("\n").split("\n")
     best, anchor = 0, 0
     for i, line in enumerate(lines if terms else []):
         folded = line.casefold()
