@@ -1,6 +1,6 @@
 ---
 name: performance
-description: Keep sessions fast and cheap. Always on.
+description: Measure local CLI overhead and task costs separately.
 version: 1.0.0
 allowed-tools: [read, grep, glob, bash]
 triggers:
@@ -14,30 +14,8 @@ metadata:
 
 # Performance
 
-Make it fast, keep tokens low.
+Start with a targeted search and `.harness/MAP.md` if available. Read relevant files, batch independent operations and summarize long logs.
 
-## How
+Run `harness bench --quick` in a clean project, then `harness bench --quick --compare` after the change. This runs real hooks and replaces the baseline. Record CLI startup, mean hook times and skill size estimates. The formatter can change unstaged files.
 
-**Batch things.** If you need to read 3 files, read them in the same turn. Same for greps. Don't do `git status` then `git diff` in two separate calls.
-
-**Grep first, read second.** Never read a big unknown file just to see what's in it. Grep, then read the exact spot.
-
-**Don't load everything.** MEMORY summary first, details on demand. Skills load when triggered, not at boot. That's what `memory/tiers` is for.
-
-**Keep context small.** Summarize long logs instead of pasting 500 lines. Keep `MEMORY.md` under 2k. Prefer surgical `edit` over rewriting a whole file.
-
-**Measure.** Run `harness bench --quick` before and after you try to optimize. Track cold start, tokens, tool calls, hook time.
-
-Targets I try to hold:
-
-- cold start <15s
-- tokens per task <50k avg
-- tool calls per task <60
-- hook p99 <100ms
-
-## Check
-
-```bash
-harness bench --task cold-start --harness opencode
-harness bench --compare main
-```
+For task-level results, repeat the same prompts on the same model and fixture. Record passing attempts, actual tokens, tool calls and elapsed time from the driver. Report failures alongside savings. Use `harness cost` to estimate file sizes before loading context.

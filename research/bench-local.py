@@ -4,7 +4,7 @@
 CPU/wall/tokens on any Ollama host. No repo checkout needed beyond this file.
 
 Usage (on the machine under test):
-  pip install --no-deps <nothing>   # stdlib only
+  # Python standard library only
   ollama pull qwen2.5-coder:1.5b
   python3 research/bench-local.py --models qwen2.5-coder:1.5b --reps 2
   python3 research/bench-local.py --dry-run   # no ollama needed: prints

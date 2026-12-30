@@ -67,7 +67,7 @@ nemotron-3-super-120b ($0.43 total):
 
 ## Run 2: slim init payload (same bed, both models)
 
-After run 1, `init` ships a slim AGENTS.md (724B vs 1948B). First-step
+For run 2, `init` shipped a slim AGENTS.md (724B vs 1948B). First-step
 measurement showed the direct payload costs only ~740 input tokens; the rest
 of historical deltas is trajectory compounding. A kept-events probe of
 T1/harness/kimi showed zero web search: 6 steps, inputs growing 7313 to 9221,
@@ -267,15 +267,14 @@ Raw rows: `research/evidence/m6-local-2026.jsonl` (48 rows). Session means:
 - qwen2.5-coder:7b: bare 22.0s vs harness 11.2s, ~29 tok/s both, 3/3 both
 - qwen2.5-coder:14b: bare 43.5s vs harness 21.7s, ~15 tok/s both, 2/2 both
 
-Per-token speed is identical across arms; the harness halves session wall by
-halving inference count. 14b peaks 9.0GB resident with ~3GB swapped — the
+Per-token speeds were similar in these runs. The scripted two-call setup took about half the time of the four-call setup. 14b peaks 9.0GB resident with ~3GB swapped — the
 practical ceiling on 16GB. Task is easy for all sizes (8/8 per setup), so no
-quality claim. Details: `research/findings/m6-local-ab.md`.
+quality claim. [Inspect the session data](../research/evidence/m6-local-2026.jsonl).
 
 ## CLI boot floor (M6, round 3)
 
-One-shot commands sit at the node boot floor, load-dependent
-~58-75ms: `version` 82ms, `status` ~97ms, `doctor` ~100-115ms
+The measured Node startup baseline varied with load, approximately
+~58-75ms: `--version` 82ms, `status` ~97ms, `doctor` ~100-115ms
 (`bench --quick` ~430ms). Our-code exceedance is 7/22/39ms, i.e.
 four ~7ms process spawns in doctor plus file reads. Two candidate
 optimizations were measured and rejected with numbers: native fetch

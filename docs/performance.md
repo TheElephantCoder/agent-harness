@@ -2,8 +2,7 @@
 
 ## Boot floor, one-shot commands (measured, M6, round 3)
 
-Every one-shot command is already at the spawn floor; exceedance over
-an interleaved `node -e 'process.exit(0)'` measurement:
+These historical timings compare specific commands with an interleaved `node -e 'process.exit(0)'` baseline.
 
 | command       | floor                     | total      | our code |
 | ------------- | ------------------------- | ---------- | -------- |
@@ -28,7 +27,7 @@ Also rejected: py lazy urllib import (~16ms win, below bar — rounds 2
 and 3 both measured it).
 
 Lesson recorded: measure spawn cost from node (`spawnSync` ~7ms),
-not from a python/CLI wrapper wrapper which pays different fork/exec
+not from a python/CLI wrapper which pays different fork/exec
 overhead; python-proxied timings overstate spawns ~3x.
 
 `doctor --strict` returning 1 with "project files modified" is by
@@ -52,12 +51,12 @@ harness bench --compare   # diff against .harness/bench.json (first run saves it
 npm run bench             # same as harness bench --quick, via the built CLI
 ```
 
-Bench measures cold start (CLI spawn), each hook script executed and timed, per-skill `~tokens`, and adapter validation. CI runs `bench --quick` and fails on budget misses. Each run replaces the local baseline. Skill sizes use an estimate of four characters per token. Agent task usage must come from the model or driver logs.
+Use a clean checkout because the post-edit hook can format unstaged changes. Bench measures cold start (CLI spawn), each hook script executed and timed, per-skill `~tokens`, and adapter validation. CI runs `bench --quick` and fails on budget misses. Each run replaces the local baseline. Skill sizes use an estimate of four characters per token. Agent task usage must come from the model or driver logs.
 
 ## Local-model RAM (Ollama)
 
 Measured on Apple M4 Mac mini, 16 GB: inference RAM is weights plus KV
-cache, set by model and context window, never by prompt content. Across
+cache, largely determined here by the model and context window. Across
 30 A/B generations (3 models, bare full-file context vs harness curated
 context, fixed `num_ctx` 4096, raw rows in
 `research/evidence/ram-cpu-2026-09-23.jsonl`), peak RSS was identical
@@ -73,7 +72,7 @@ What actually moves RAM, measured:
   runners (server untouched, next inference reloads transparently);
   `harness doctor` reports residents and warns past one. Measured:
   2 runners, ~2.6GB freed in one command. `keepalive: 0` per request
-  does not unload; killing runners is safe and verified.
+  did not unload runners in this experiment. Stopping a runner can interrupt active requests.
 - Smaller quant. `qwen2.5-coder:1.5b-instruct-q3_K_M` (824MB) vs Q4
   (986MB): resident 954MB vs 1120MB (~15% less), coherent output on a
   code probe, slightly slower wall (3.0s vs 2.2s). Your call on the
@@ -93,7 +92,7 @@ Same rig, scripted agent sessions (reasoning steps are inferences, file
 reads are free tools). Raw rows in
 `research/evidence/ram-cpu-2026-09-23.jsonl` (E3/E4/E5).
 
-- Read-everything baseline vs harness (MAP + memory): harness halves
+- Read-everything baseline vs harness (MAP + memory): the scripted harness setup used about half the
   session CPU, 49-51% on both models and both bed sizes (12 and 24
   files), reps within 2%. Mechanism is structural: 4 reasoning calls
   vs 2, and ~4x fewer input tokens per session. Decode dominates, so
@@ -139,7 +138,7 @@ index. Symlinked dirs/files are skipped (a cycle used to recurse).
 
 ## Local inference tuning (measured, M4)
 
-Thread count does nothing: `num_thread` 0/2/4/6/8/10 decode within
+On this machine, changing the thread count had little effect. `num_thread` 0/2/4/6/8/10 decode within
 12.6-13.4ms/token on qwen2.5-coder:1.5b. Inference is Metal-bound,
 so CPU knobs don't move it. What matters is total tokens, which is
 why the session structure above dominates.
