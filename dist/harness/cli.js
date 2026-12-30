@@ -65,7 +65,7 @@ usage: harness <command> [options]
   optimize                                       prune memory, repair, report savings
   optimizations [enable|disable] [name|all]      list, toggle optimizations
   map                                            index repo to .harness/MAP.md
-  cost [path] [--all]                            token estimate per file vs load budgets
+  cost [path] [--all] [--json]                            token estimate per file vs load budgets
   skill <list|search|info|add|remove|verify|lint|update> ... list, search, show, fetch, check, refresh skills
   memory <show|prune|sync|edit|stats|search|backup> [note] show, prune, append, edit, inspect MEMORY.md
   instinct <list|enable|disable|test> [name]     list, toggle, run hooks
@@ -3564,7 +3564,7 @@ export function costReport(root, target, all) {
     else if (st.isDirectory()) {
         walk(abs);
     }
-    files.sort((a, b) => b.tokens - a.tokens || a.rel.localeCompare(b.rel));
+    files.sort((a, b) => b.tokens - a.tokens || Buffer.compare(Buffer.from(a.rel), Buffer.from(b.rel)));
     const total = files.reduce((n, f) => n + f.tokens, 0);
     return {
         files,
@@ -3580,18 +3580,24 @@ function costBudgetLine(total) {
     return `  ~${fmtTok(total)} total - ${times(2000)} the 2k memory budget - ${ratio(50000)} of the 50k skills budget - ${ratio(200000)} of a 200k context`;
 }
 function cmdCost(flags) {
-    const bad = flags.find((f) => f.startsWith("--") && f !== "--all");
+    const bad = flags.find((f) => f.startsWith("--") && f !== "--all" && f !== "--json");
     if (bad) {
-        console.log(`[harness] cost - unknown flag ${bad} (harness cost [path] [--all])`);
+        console.log(`[harness] cost - unknown flag ${bad} (harness cost [path] [--all] [--json])`);
         return false;
     }
-    const paths = flags.filter((arg) => arg !== "--all");
+    const paths = flags.filter((arg) => arg !== "--all" && arg !== "--json");
     if (paths.length > 1) {
-        console.log("[harness] cost accepts at most one path (harness cost [path] [--all])");
+        console.log("[harness] cost accepts at most one path (harness cost [path] [--all] [--json])");
         return false;
     }
     const target = paths[0] ?? ".";
     const r = costReport(process.cwd(), target, flags.includes("--all"));
+    if (flags.includes("--json")) {
+        const report = { target, total: r.total, files: r.files, skippedBinary: r.skippedBinary,
+            skippedLarge: r.skippedLarge, ...(r.targetUnavailable ? { error: "cannot inspect target" } : {}) };
+        console.log(JSON.stringify(report));
+        return !r.targetUnavailable;
+    }
     if (r.targetUnavailable) {
         console.log(`[harness] cost - cannot inspect ${target}`);
         return false;

@@ -1047,3 +1047,16 @@ def test_documented_command_inventory():
             assert f"  {usage.removeprefix('harness ')} " in help_text
     manual = (root / "debian/harness.1").read_text().split(".SH COMMANDS")[1].split(".SH SEE ALSO")[0]
     assert set(re.findall(r"^\.B ([a-z]+)\b", manual, re.M)) == commands
+
+
+def test_cost_json_has_every_file_and_stable_order(harness, tmp_path):
+    folder = tmp_path / "sample files"
+    folder.mkdir()
+    for name in ["a", "B", "é"] + [str(i) for i in range(11)]:
+        (folder / name).write_text("abcd")
+    (folder / "image").write_bytes(b"\0")
+    result = json.loads(harness("cost", "--json", folder.name))
+    assert result["total"] == 14 and result["skippedBinary"] == 1
+    assert result["files"] == [{"rel": f"{folder.name}/{p.name}", "tokens": 1}
+                               for p in sorted(folder.iterdir()) if p.name != "image"]
+    assert json.loads(harness("cost", "missing", "--json", status=1))["error"]

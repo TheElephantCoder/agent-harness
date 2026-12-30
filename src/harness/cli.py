@@ -1938,16 +1938,23 @@ def _cost_budget_line(total):
 
 def cmd_cost(arg_list=None):
     arg_list = list(arg_list or [])
-    bad = next((f for f in arg_list if f.startswith("--") and f != "--all"), None)
+    bad = next((f for f in arg_list if f.startswith("--") and f not in ("--all", "--json")), None)
     if bad:
         print(f"[harness] cost - unknown flag {bad} (harness cost [path] [--all])")
         return False
-    paths = [arg for arg in arg_list if arg != "--all"]
+    paths = [arg for arg in arg_list if arg not in ("--all", "--json")]
     if len(paths) > 1:
         print("[harness] cost accepts at most one path (harness cost [path] [--all])")
         return False
     target = paths[0] if paths else "."
     r = cost_rows(os.getcwd(), target, "--all" in arg_list)
+    if "--json" in arg_list:
+        report = {"target": target, "total": r["total"], "files": r["rows"],
+                  "skippedBinary": r["binary"], "skippedLarge": r["large"]}
+        if r.get("target_unavailable"):
+            report["error"] = "cannot inspect target"
+        print(json.dumps(report))
+        return "error" not in report
     if r.get("target_unavailable"):
         print(f"[harness] cost - cannot inspect {target}")
         return False
@@ -3168,10 +3175,9 @@ def main():
     # flag before dispatch gets a say, so normalize it to `security audit`.
     if len(sys.argv) > 2 and sys.argv[1] == "security" and sys.argv[2].startswith("--"):
         sys.argv.insert(2, "audit")
-    # same quirk for `cost --all`: a leading flag dies under REMAINDER unless
-    # a positional comes first - the default path is "."
-    if len(sys.argv) > 2 and sys.argv[1] == "cost" and sys.argv[2].startswith("--"):
-        sys.argv.insert(2, ".")
+    # Preserve option order without inventing a positional path for leading flags.
+    if sys.argv[1:2] == ["cost"] and not any(x in ("-h", "--help") for x in sys.argv[2:]):
+        sys.exit(0 if cmd_cost(sys.argv[2:]) else 1)
 
     a = sub.add_parser("init")
     a.add_argument("--harness", default="auto")
