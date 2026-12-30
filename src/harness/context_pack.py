@@ -38,11 +38,23 @@ def working_bytes(path):
         return stream.read(MAX_BYTES + 1)
 
 
+def indexed_bytes(oid):
+    if int(git("cat-file", "-s", oid)) > MAX_BYTES:
+        return None
+    return git("cat-file", "blob", oid)
+
+
 def sources(args):
+    selected = None
+    if args.staged:
+        selected = set(git("diff", "--cached", "--relative", "--name-only", "-z", "--no-renames",
+                           "--diff-filter=ACMT", "--", ".").split(b"\0"))
     for item in git("ls-files", "-z", "--stage", "--", ".").split(b"\0"):
         if not item:
             continue
         meta, raw = item.split(b"\t", 1)
+        if selected is not None and raw not in selected:
+            continue
         mode, oid, stage = meta.split()
         if mode not in (b"100644", b"100755") or stage != b"0":
             continue
@@ -54,7 +66,7 @@ def sources(args):
                 continue
             if any(fnmatchcase(path, pattern) for pattern in args.exclude):
                 continue
-            data = working_bytes(path)
+            data = indexed_bytes(oid) if args.staged else working_bytes(path)
             if not data or len(data) > MAX_BYTES or b"\0" in data:
                 continue
             yield path, data.decode("utf-8")
@@ -125,6 +137,8 @@ def run(argv):
                         help="restrict to matching paths, repeat for alternatives")
     parser.add_argument("--exclude", action="append", default=[], metavar="GLOB",
                         help="omit matching paths, repeat as needed")
+    scope = parser.add_mutually_exclusive_group()
+    scope.add_argument("--staged", action="store_true", help="search staged files as committed")
     formats = parser.add_mutually_exclusive_group()
     formats.add_argument("--json", action="store_true", help="emit structured results")
     formats.add_argument("--markdown", action="store_true", help="write a cited Markdown handoff")

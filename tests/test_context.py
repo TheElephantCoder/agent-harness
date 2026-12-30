@@ -86,3 +86,13 @@ def test_context_filter(context, tmp_path):
     args = ["request", "--include", "src/*", "--include", "*.ts", "--exclude", "*.test.*"]
     assert context(*args).splitlines() == ["lib/a.ts:1", "src/a.py:1", "src/nested/b.js:1"]
     assert context(*args, "--exclude", "src/*").strip() == "lib/a.ts:1"
+
+
+def test_context_staged(context, tmp_path):
+    track(tmp_path, **{"one file": "indexed", "gone": "indexed", "large": "indexed" * 85000})
+    (tmp_path / "one file").write_text("working only")
+    (tmp_path / "gone").unlink()
+    result = context("indexed", "--staged", "--lines", "0")
+    assert "gone:1" in result and "one file:1" in result and "large:" not in result
+    assert "No matching" in context("working", "--staged")
+    assert "one file:1" in context("working")

@@ -33,3 +33,8 @@ harness context request --include 'src/*' --include '*.ts' --exclude '*.test.*'
 ```
 
 Quote patterns to protect them from shell expansion. Patterns are case-sensitive and `*` spans directories. Any inclusion can match. Exclusions win. Even an explicit inclusion cannot opt private or ignored file types back in.
+
+
+## Review a proposed commit
+
+Use `harness context "validation" --staged --lines 3` to inspect added and modified files as staged, including files edited again or removed in the working tree. This searches full staged files. Unchanged files and staged deletions are excluded.
