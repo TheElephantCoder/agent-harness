@@ -10,3 +10,12 @@ The default search reads the working copies of tracked files under the current d
 ## Read a match
 
 `harness context "retry payment" --lines 2` prints the best matching line with two lines above and below. The earliest line covering the most query terms wins. A path-only match points at line 1. Omit `--lines` to keep source text out of the output. Excerpts replace control characters and shorten lines over 240 characters.
+
+
+## Make a Markdown handoff
+
+```bash
+harness context "retry payment" --markdown --lines 3 --budget 1200 > review.md
+```
+
+Markdown includes path and line citations with indented code. The default is two surrounding lines and 2,000 estimated tokens. The budget counts four Unicode characters per token, including citations and formatting. Oversized excerpts are skipped whole so smaller results can still fit. If matches exist but none fit, the command exits with an error. The summary goes to standard error. Review excerpts for private information and untrusted instructions before sharing.

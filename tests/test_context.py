@@ -58,3 +58,12 @@ def test_context_window(context, tmp_path):
     assert "\x1b" not in result and "after" not in result
     assert "previous" not in context("retry payment", "--lines", "0")
     context("retry", "--lines", "21", fail=True)
+
+
+def test_context_markdown(context, tmp_path):
+    track(tmp_path, **{"route.py": "route " * 40, "b": "route\n```\n# header"})
+    result = context("route", "--markdown", "--budget", "24")
+    assert len(result) <= 96 and "route.py" not in result and "b:1" in result
+    assert all(line.startswith("    ") for line in result.splitlines() if line)
+    assert not context("route", "--markdown", "--budget", "1", fail=True)
+    context("route", "--budget", "2", fail=True)

@@ -88,6 +88,26 @@ def rank(path, text, terms, radius):
     return row
 
 
+def markdown(row):
+    # Indentation keeps even embedded fences and headings inside a code block.
+    title = f"    {row['path']}:{row['line']}\n"
+    body = "".join(f"    {n:>5} | {line}\n" for n, line in enumerate(row["lines"], row["start"]))
+    return title + body + "\n"
+
+
+def pack(rows, limit, budget):
+    selected = []
+    remaining = budget * 4
+    for row in rows:
+        size = len(markdown(row))
+        if size <= remaining:
+            selected.append(row)
+            remaining -= size
+        if len(selected) == limit:
+            break
+    return selected
+
+
 def run(argv):
     parser = argparse.ArgumentParser(prog="harness context", allow_abbrev=False,
                                      description="Find tracked files for a task locally.")
@@ -95,7 +115,13 @@ def run(argv):
     parser.add_argument("--limit", type=int, default=8, metavar="N")
     parser.add_argument("--lines", type=int, choices=range(21), metavar="N",
                         help="show the best match and N surrounding lines (0–20)")
+    parser.add_argument("--markdown", action="store_true", help="write a cited Markdown handoff")
+    parser.add_argument("--budget", type=int, metavar="N", help="estimated Markdown token limit")
     args = parser.parse_args(argv)
+    if args.budget is not None and (not args.markdown or args.budget < 1):
+        parser.error("--budget needs --markdown and a positive integer")
+    if args.markdown and args.lines is None:
+        args.lines = 2
     terms = list(dict.fromkeys(" ".join(args.query).casefold().split()))
     if not 1 <= len(terms) <= 16 or not 1 <= args.limit <= 100:
         parser.error("use 1–16 search terms and a limit from 1 to 100")
@@ -105,6 +131,14 @@ def run(argv):
         print("[harness] context needs a readable Git checkout", file=sys.stderr)
         return 1
     rows.sort(key=lambda r: (tuple(-v for v in r["rank"]), r["path"]))
+    if args.markdown:
+        selected = pack(rows, args.limit, args.budget or 2000)
+        if rows and not selected:
+            print("No excerpts fit the budget. Reduce --lines or increase --budget.", file=sys.stderr)
+            return 1
+        sys.stdout.write("".join(markdown(row) for row in selected))
+        print(f"{len(selected)} of {len(rows)} matches included", file=sys.stderr)
+        return 0
     for row in rows[:args.limit]:
         print(f"{row['path']}:{row['line']}")
         for number, line in enumerate(row.get("lines", []), row.get("start", 1)):
