@@ -40,7 +40,7 @@ Use `harness init --harness claude,codex` to target multiple tools. The built-in
 
 ## Quick start
 
-On macOS or Linux, use Node.js 20 or newer with npm, Bash and Git. Have Python 3.9+ available for the full-screen terminal menu. Choose one of two supported installation methods.
+On macOS or Linux, use Node.js 20 or newer with npm, Bash and Git. Use Python 3.9+ for task context and the full-screen terminal menu. Choose one of two supported installation methods.
 
 **Install with the script** (default). The [installer](https://theelephantcoder.com/agent-harness/install.sh) downloads the current `main` build and uses npm to put `harness` on your path.
 
@@ -85,6 +85,22 @@ your-project/
 ```
 
 Review new files before enabling hooks. The formatter can change unstaged files. Existing tool configuration needs a [manual merge](docs/cli.md#claude-settings-merge).
+
+## Prepare a review
+
+These commands are available in the development build after v0.4.0. From an initialized Git project, stage the changes you want reviewed, then run the following.
+
+```bash
+harness context --staged --markdown --lines 3 --budget 1200
+harness cost README.md --budget 4000 --json
+harness memory stats --json
+harness memory prune --dry-run
+harness security scan
+```
+
+The first command prints cited excerpts from staged files. Add a query to focus on one behavior. `cost` checks the working file and exits 1 above your chosen limit. The two memory commands report retention without editing notes. The final command scans the proposed commit for selected credential patterns.
+
+Review excerpts before sharing. The [context guide](docs/context.md) covers filters, working copies and machine-readable results. See [memory maintenance](memory/README.md) for archive backups.
 
 ## CLI
 

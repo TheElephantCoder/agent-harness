@@ -24,11 +24,9 @@ With `prune-memory` enabled, sync, prune and optimize try to keep the beginning 
 
 With `archive-rotate` enabled, `harness memory prune` and `harness optimize` keep only the last 500 archive lines. This can discard older entries even with pruning disabled. Sync alone does not rotate. To retain the full archive, run `harness optimizations disable archive-rotate` before pruning or optimizing.
 
-
 ## Inspect usage from scripts
 
 `harness memory stats --json` reports active and archive token estimates, physical lines, heading counts and whether pruning and rotation are enabled. A missing archive is `null`. Empty files have zero lines. A final newline does not add an extra line. The report omits note text.
-
 
 ## Interactive safeguards
 

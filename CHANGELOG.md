@@ -1,5 +1,15 @@
 # Changelog
 
+## Unreleased
+
+- Find relevant tracked files with `harness context`. Filter paths, cite source lines and export Markdown or JSON. Review staged snapshots independently from working copies.
+- Compare file costs by directory or extension. Set an estimated token limit with `--budget` for CI.
+- Preview memory pruning, inspect retention as JSON and back up the archive. Interactive pruning and optimization now ask before applying changes.
+- Read project notes at session start. New installs use a neutral memory template. Python and Node generate matching Claude settings and Cline instructions.
+- Scan staged Git contents even after further edits. Runtime packages exclude local findings, plans and operator notes.
+
+Existing projects can preview script updates with `harness init --force --dry-run`. Merge existing settings manually using the [CLI guide](docs/cli.md#claude-settings-merge). Python 3.9+ and Git are required for task context.
+
 ## [0.4.0](https://github.com/TheElephantCoder/agent-harness/releases/tag/v0.4.0) · 2026-12-28
 
 ### Terminal workspace

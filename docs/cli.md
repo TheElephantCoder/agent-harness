@@ -22,6 +22,8 @@ harness upgrade [--check]
 harness gui [--port <n>]
 ```
 
+The context, budget and retention options below are in the development build after v0.4.0. See [the release history](../CHANGELOG.md) for version boundaries.
+
 ## Interactive menu
 
 Run `harness` in a terminal. Tab or Shift+Tab switches sections, arrow keys move, Enter selects and Esc goes back. Click a row or type part of its name to find it. Use `harness --plain` for a line-based interface and `harness --reduced-motion` to skip the animation. Open **Tools → Task context** to search source or inspect changes. Use **Tools → Token costs** for a file, directory or extension breakdown. See [updating](#upgrade) for the update callout.
@@ -138,7 +140,7 @@ Use `--group dir` for each containing directory or `--group ext` for case-insens
 
 The default view shows up to 12 rows. `--all` removes that display limit. The estimates assume four characters per token. These are comparisons with context budgets, not model billing records.
 
-Directory walks skip binary files detected by a NUL byte in the first 8 KiB and files over 512 KiB. An explicit unsupported file can produce an error. Hidden paths, symlinks and vendor directories are excluded from traversal.
+Directory walks skip binary files detected by a NUL byte in the first 8 KiB and files over 512 KiB. An explicit binary or oversized file contributes zero tokens and appears in the skip counts. A missing path returns an error. Hidden paths, symlinks and vendor directories are excluded from traversal.
 
 ## skill / instinct / memory / adapter
 
@@ -159,6 +161,9 @@ harness instinct disable guard   # chmod -x matching hooks (enable reverses)
 harness instinct test guard      # run matching hooks now, print ms + exit
 harness memory show       # print MEMORY.md
 harness memory sync "note"  # append a dated note, prune if enabled
+harness memory prune --dry-run # preview moves and archive losses
+harness memory backup --archive # preserve the current archive
+harness memory stats --json # machine-readable counts and retention settings
 harness memory prune      # apply pruning and archive rotation settings
 harness memory edit       # open MEMORY.md in $EDITOR (terminal only)
 harness memory stats      # tokens, lines, sections (+ archive)

@@ -2032,11 +2032,13 @@ def cmd_cost(arg_list=None):
         del arg_list[at:at + 2]
     bad = next((f for f in arg_list if f.startswith("--") and f not in ("--all", "--json")), None)
     if bad:
-        print(f"[harness] cost - unknown flag {bad} (harness cost [path] [--all])")
+        print(json.dumps({"error": "unknown flag"}) if "--json" in arg_list else
+              f"[harness] cost - unknown flag {bad} (run harness --help)")
         return False
     paths = [arg for arg in arg_list if arg not in ("--all", "--json")]
     if len(paths) > 1:
-        print("[harness] cost accepts at most one path (harness cost [path] [--all])")
+        print(json.dumps({"error": "too many paths"}) if "--json" in arg_list else
+              "[harness] cost accepts at most one path (run harness --help)")
         return False
     target = paths[0] if paths else "."
     r = cost_rows(os.getcwd(), target, "--all" in arg_list)
@@ -3307,8 +3309,11 @@ def main():
     if sys.argv[1:2] == ["context"]:
         sys.exit(cmd_context(sys.argv[2:]))
     sub.add_parser("context", help="rank project files for a task")
+    if sys.argv[1:2] == ["cost"] and any(x in ("-h", "--help") for x in sys.argv[2:]):
+        print("harness cost [path] [--all] [--json] [--budget N] [--group dir|ext]")
+        return
     # Preserve option order without inventing a positional path for leading flags.
-    if sys.argv[1:2] == ["cost"] and not any(x in ("-h", "--help") for x in sys.argv[2:]):
+    if sys.argv[1:2] == ["cost"]:
         sys.exit(0 if cmd_cost(sys.argv[2:]) else 1)
 
     a = sub.add_parser("init")

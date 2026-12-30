@@ -1154,3 +1154,47 @@ def test_memory_windows_line_endings_match_cost_and_manifest(harness, tmp_path):
     entry = next(f for f in state["files"] if f["path"] == "MEMORY.md")
     assert entry["sha"] == hashlib.sha256(note.read_bytes()).hexdigest()
     harness("doctor", "--strict")
+
+
+def test_documented_review_workflow(harness, tmp_path):
+    import shlex
+
+    root = Path(__file__).resolve().parents[1]
+    subprocess.run(["git", "init", "-q"], cwd=tmp_path, check=True)
+    harness("init")
+    (tmp_path / "README.md").write_text("indexed project notes\n")
+    subprocess.run(["git", "add", "README.md"], cwd=tmp_path, check=True)
+    (tmp_path / "README.md").write_text("working file\n")
+    guide = (root / "README.md").read_text().split("## Prepare a review")[1]
+    block = guide.split("```bash\n", 1)[1].split("```", 1)[0]
+    results = []
+    for line in block.splitlines():
+        executable, *args = shlex.split(line)
+        assert executable == "harness"
+        results.append(harness(*args))
+    context, cost, stats, preview, scan = results
+    assert "indexed project notes" in context and "working file" not in context
+    assert json.loads(cost)["withinBudget"]
+    assert json.loads(stats)["active"]["tokens"] > 0
+    assert "preview" in preview and "clean" in scan
+    for args in (["--bad"], ["one", "two"]):
+        assert "error" in json.loads(harness("cost", "--json", *args, status=1))
+
+
+def test_guide_links_resolve_inside_the_repository():
+    root = Path(__file__).resolve().parents[1]
+    guides = [root / name for name in ("README.md", "CONTRIBUTING.md", "SECURITY.md", "CHANGELOG.md")]
+    guides.extend((root / "docs").glob("*.md"))
+    guides.extend(root.glob("*/README.md"))
+    for guide in guides:
+        markdown = re.sub(r"^```.*?^```", "", guide.read_text(), flags=re.M | re.S)
+        for reference in re.findall(r"\]\(([^ )]+)\)", markdown):
+            if "://" in reference or reference.startswith("mailto:"):
+                continue
+            path, _, anchor = reference.partition("#")
+            destination = (guide.parent / path).resolve() if path else guide
+            assert root in destination.parents and destination.exists(), (guide.name, reference)
+            if anchor and destination.suffix == ".md":
+                headings = re.findall(r"^#+ (.+)$", destination.read_text(), re.M)
+                slugs = {re.sub(r"[^\w -]", "", h.lower()).replace(" ", "-") for h in headings}
+                assert anchor in slugs, (guide.name, reference)
