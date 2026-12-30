@@ -1,6 +1,6 @@
 # Findings: <topic>
 
-Date: 2026-09-04
+Date: YYYY-MM-DD
 Status: draft | verified | stale
 Sources:
 
@@ -36,4 +36,4 @@ Why this one.
 
 - files to change: [...]
 - tests: ...
-- bench: `harness bench --task ...`
+- local timings if relevant: `harness bench --quick --compare`

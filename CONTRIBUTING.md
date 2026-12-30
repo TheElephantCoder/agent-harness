@@ -1,21 +1,22 @@
 # Contributing
 
-Thanks for stopping by.
+## Build from source
 
-## Setup
+Use Node 20.19+ or 22.12+ for development tooling, npm, Bash, Git and Python 3.9+. CI uses Node 20 and Python 3.11. Use an isolated Python environment so the editable CLI stays separate from your normal installation.
 
 ```bash
 git clone https://github.com/TheElephantCoder/agent-harness.git
 cd agent-harness
 npm ci
-pip install -e ".[dev]"  # only if you use the python shim
-harness doctor
+npm run build
+python3 -m venv .venv
+. .venv/bin/activate
+python -m pip install -e ".[dev]"
 ```
 
-## Development checks
+Use `node dist/harness/cli.js` and `python src/harness/cli.py` to select a specific frontend. Rebuild after TypeScript changes and commit the generated distribution with the source. Keep `dist/harness/cli.js` executable.
 
-Use Node 20.19+ (or Node 22.12+) for development tooling. The published CLI
-continues to support Node 20+.
+## Check your change
 
 ```bash
 npm run build
@@ -23,57 +24,20 @@ npm run lint
 npm test
 python -m pytest tests/ -q
 npm audit
+bash scripts/check-versions.sh
+bash security/audit.sh
+node dist/harness/cli.js doctor --strict
 ```
 
-Tests use Node's built-in test runner and assertions, with `tsx` loading
-TypeScript. Oxlint explicitly enables the rules previously used from
-`typescript-eslint/recommended`, including the existing underscore exceptions
-for unused parameters and caught errors. Prettier remains the formatter.
+Run `node dist/harness/cli.js bench --quick` in a clean checkout. It runs actual hooks, and the formatter can rewrite unstaged files. To compare measurements, run the same benchmark with `--compare` after your change. Every run replaces its local baseline.
 
-This toolchain removes the unpatched `picomatch` dependency described in
-[GHSA-fc5q-39xc-vjpf](https://github.com/advisories/GHSA-fc5q-39xc-vjpf),
-rather than excluding development dependencies from the audit.
+Oxlint checks TypeScript and Prettier formats it. The Python suite includes end-to-end tests against both frontends. Add a focused regression case for changed behavior.
 
-## Adding a skill
+## Extending the project
 
-```bash
-harness skill create my-skill
-# edit skills/my-skill/SKILL.md
-harness doctor --fix
-```
+- Follow the [skill guide](skills/README.md) for frontmatter and validation.
+- For a [hook](instincts/README.md), add an executable script and descriptor, then test registration in each relevant adapter.
+- For a [new adapter](adapters/README.md), document the marker and outputs. Test both fresh installation and preservation of existing files.
+- When changing CLI commands, update the [reference](docs/cli.md), README, Debian manual and interactive entry points.
 
-Keep `SKILL.md` frontmatter minimal (name, description, version) and under ~4k tokens. Put longer references in `references/`.
-
-## Adding an instinct
-
-```bash
-harness instinct create my-instinct --event post-edit
-# edit instincts/my-instinct/hook.json and the script
-harness bench --task hooks  # keep p99 under 100ms
-```
-
-## Adding an adapter
-
-Add `adapters/<name>/adapter.json` and a small `transpile.sh`, then run `harness doctor` to check it.
-
-## Performance changes
-
-Include a quick before/after:
-
-```bash
-harness bench --compare main
-```
-
-If it regresses more than ~10 percent, call it out in the PR description.
-
-## Other stuff
-
-- Don't commit secrets. `harness security audit` runs in CI.
-- Keep PRs small if you can, easier to review.
-- Commit style is loose, but `feat:`, `fix:`, `docs:`, `perf:` helps with changelog.
-
-Checklist before you open a PR, if you remember:
-
-- `harness doctor` passes
-- `harness bench --quick` passes
-- `harness security audit` passes
+Keep pull requests focused. Include reproduction steps, test results and any compatibility risks. Use [private reporting](SECURITY.md) for vulnerabilities.

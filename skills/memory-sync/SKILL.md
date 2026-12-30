@@ -1,6 +1,6 @@
 ---
 name: memory-sync
-description: Keep memory warm and small. Hydrate at start, append notes at end.
+description: Save durable project notes and review memory retention.
 version: 1.0.0
 allowed-tools: [read, write, edit, bash, grep]
 triggers:
@@ -11,42 +11,10 @@ metadata:
   category: memory
 ---
 
-# Memory sync
+# Project memory
 
-Keeps sessions from starting cold.
+Read the project’s root `MEMORY.md`. Search archived decisions with `harness memory search "topic"`. If a session hook already printed the opening lines, load only the extra context you need.
 
-## Layout
+Record verified findings with `harness memory sync "short note"`. Never include credentials or personal details. The CLI appends the text you supply. It may move the new note to the archive when the active file is full.
 
-```
-memory/
-  MEMORY.md        # curated, always loaded, keep under 2k
-  SOUL.md          # who the agent is
-  USER.md          # who you are
-  sessions/        # raw per-session notes, cleaned up after ~30d
-  decisions/       # short ADRs
-  tiers/
-    hot.md         # always loaded
-    warm.md        # loaded on keyword
-    cold/          # explicit read only
-```
-
-## Lifecycle
-
-**Start**: read `MEMORY.md` and `tiers/hot.md`. Maybe `warm.md` if the task matches. Don't read `sessions/` unless you're digging into history. Should be under 15s total.
-
-**End**: run `harness memory sync "..."` with what you learned (it appends + re-prunes to budget).
-
-## Tips
-
-- `MEMORY.md` is curated, not append only. Keep it under 2k tokens, edit surgically.
-- If you considered 2+ approaches and picked one, write a short `decisions/ADR-###.md`.
-- No secrets in memory, it gets redacted anyway.
-
-Commands:
-
-```bash
-harness memory show
-harness memory edit
-harness memory prune
-harness memory sync "note"
-```
+Use `harness memory stats` to check size. Before pruning, back up the active file and archive separately. Rotation can drop all but the last 500 archive lines. Preserve the full archive with `harness optimizations disable archive-rotate` when needed.

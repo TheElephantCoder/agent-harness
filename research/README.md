@@ -1,25 +1,9 @@
-# Research
+# Research workflow
 
-Research before code. Saves a lot of rework.
+1. Search existing findings with `harness research search "routing"`. Confirm the source and version are still relevant.
+2. Inspect code, run a small reproduction and check primary sources when needed.
+3. Use `harness research "redirect loop"` to create a findings stub. Fill it in using the [template](template.md).
+4. For multi-file changes, write a plan in `research/plans/`. Record the approach, risks, alternatives and tests. Agree on it with the reviewer before editing.
+5. Record what worked, including any evidence that changed your conclusion.
 
-```
-research/
-  findings/      # one file per topic, cached
-  plans/         # plan per task, short
-  evidence/      # links, repros, bench notes
-```
-
-Flow is simple:
-
-1. check if `findings/` already covers it. If so, reuse.
-2. grep codebase, then web search if needed. Use 2026 when searching docs so you don't get old stuff.
-3. write `findings/<topic>.md` with sources and what you actually saw in code.
-4. write `plans/<task>.md` with approach, files, tests, risks, alternatives you considered.
-5. get a quick ok, then code.
-6. after, update findings with what actually worked.
-
-For multi-file work the research-first hook will block edits until a plan exists. For tiny single file fixes it lets you through.
-
-Example `findings/` and `plans/` templates are in `research/template.md`. Also see `skills/research-first/SKILL.md`.
-
-This caching is also why tokens drop a lot. Reading a cached finding is near instant versus re-researching for 30-60s.
+The CLI stores Markdown. Review and approval happen outside the CLI. The optional [research-first check](../instincts/README.md) cannot verify a plan’s contents or approval. This repository ignores local finding and plan Markdown files. Share reproducible, sanitized evidence under `research/evidence/`.

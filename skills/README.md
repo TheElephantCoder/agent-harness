@@ -1,41 +1,25 @@
 # Skills
 
-Reusable skills. Each one is a `SKILL.md` plus optional `scripts/` and `references/`. Follows the agent skills spec so you can share them.
+A skill contains reusable project instructions in `SKILL.md`. See [research-first](research-first/SKILL.md), [performance](performance/SKILL.md), [security-guard](security-guard/SKILL.md) and [memory-sync](memory-sync/SKILL.md). Each [adapter](../docs/adapters.md) determines how these instructions reach the tool.
 
-```
-skills/
-  research-first/    # research and plan before editing
-  performance/       # keep it fast
-  security-guard/    # basic guardrails
-  memory-sync/       # hydrate memory, append notes
-```
+## Add a local skill
 
-Use them:
-
-```bash
-harness skill list
-harness skill add owner/repo
-```
-
-Or copy a folder to `.harness/skills/` manually if you prefer.
-
-To make a new one:
-
-```bash
-harness skill create my-skill
-```
-
-Minimal `SKILL.md`:
+Create `my-skill/SKILL.md` with a name and description.
 
 ```markdown
 ---
 name: my-skill
-description: what it does
-version: 1.0.0
-triggers: ["keyword"]
+description: Check route changes against the redirect fixtures.
 ---
 
-# My skill
-
-Instructions...
+Run the routing tests and report which redirect case failed.
 ```
+
+```bash
+harness skill add --path ./my-skill
+harness skill info my-skill
+harness skill lint my-skill
+harness skill verify my-skill
+```
+
+Review third-party instructions and scripts before adding them. A matching pin only confirms the file matches its recorded content. Check installed adapter copies separately.

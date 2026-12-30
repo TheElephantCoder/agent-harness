@@ -1033,3 +1033,17 @@ def test_documented_adapter_outputs(harness, tmp_path):
     cline = (tmp_path / ".clinerules/00-harness-instincts.md").read_text()
     scripts = re.findall(r"`([^`]+\.sh)`", cline)
     assert scripts and all((tmp_path / script).is_file() for script in scripts)
+
+
+def test_documented_command_inventory():
+    root = Path(__file__).resolve().parents[1]
+    help_text = subprocess.check_output(["node", root / "dist/harness/cli.js", "--help"], text=True)
+    commands = set(re.findall(r"^  ([a-z]+) ", help_text.partition("options:")[0], re.M))
+    assert "init" in commands
+    for name in ("README.md", "docs/cli.md"):
+        synopsis = (root / name).read_text().split("```text\n", 1)[1].split("```", 1)[0]
+        assert set(re.findall(r"^harness ([a-z]+)\b", synopsis, re.M)) == commands
+        for usage in synopsis.splitlines():
+            assert f"  {usage.removeprefix('harness ')} " in help_text
+    manual = (root / "debian/harness.1").read_text().split(".SH COMMANDS")[1].split(".SH SEE ALSO")[0]
+    assert set(re.findall(r"^\.B ([a-z]+)\b", manual, re.M)) == commands

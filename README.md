@@ -33,40 +33,13 @@ For local diagnostics, `harness bench --quick` times CLI startup and hooks, esti
 
 ## Works with
 
-You write skills and memory once, harness installs to each tool.
+Use `harness init --harness claude,codex` to target multiple tools. The built-in adapters cover Claude Code, Codex, OpenCode, Cursor, Kiro CLI, Kiro Desktop, Cline and Aider. Use `generic` for plain files and scripts.
 
-- Claude Code -> `.claude/settings.json` + `.claude/skills/`
-- OpenCode -> `.opencode/plugins/harness.js` + `.opencode/skills/`
-- Codex -> `.codex/hooks.json` + `.agents/skills/`
-- Cursor -> `.cursor/hooks.json` + `.cursor/rules/*.mdc`
-- Kiro CLI -> `.kiro/hooks/` + `.kiro/skills/`
-- Kiro (Desktop) -> `.kiro/hooks/` + `.kiro/steering/`
-- Cline -> `.clinerules/*.md` + `AGENTS.md`
-- Aider -> `.aider.conf.yml` + `CONVENTIONS.md`
-- anything else -> `.harness/` + `AGENTS.md`
-
-```
-agent-harness/
-  skills/       # shared
-  instincts/    # shared
-  memory/       # shared
-  research/     # shared
-  adapters/
-    claude/
-    opencode/
-    codex/
-    cursor/
-    kiro-cli/
-    kiro-desktop/
-    cline/
-    aider/
-```
-
-See [`adapters/`](adapters/) for the per-tool mappings.
+[Compare all nine adapters](docs/adapters.md) for detection markers, output paths and hook support. Some adapters install instructions only. Changes to a generated copy stay local to that file.
 
 ## Quick start
 
-On macOS or Linux, use Node.js 20 or newer with npm, Bash and Git. Choose one of two supported installation methods.
+On macOS or Linux, use Node.js 20 or newer with npm, Bash and Git. Have Python 3.9+ available for the full-screen terminal menu. Choose one of two supported installation methods.
 
 **Install with the script** (default). The [installer](https://theelephantcoder.com/agent-harness/install.sh) downloads the current `main` build and uses npm to put `harness` on your path.
 
@@ -88,7 +61,7 @@ npm link
 
 Direct npm, npx, pip, Homebrew and apt installs are retired. For an existing installation, run `harness upgrade --check` or consult the [Homebrew](docs/brew.md) and [apt](docs/apt.md) upgrade notes.
 
-**In your own project**, run these commands from its root. Use `harness init --migrate` instead of `harness init --auto` to preserve existing configuration.
+**In your own project**, run these commands from its root. For a previously initialized project, use `harness init --migrate` to fill gaps and refresh the managed map.
 
 ```bash
 harness init --auto
@@ -101,30 +74,20 @@ What `init` creates:
 ```
 your-project/
   .harness/config.json
+  .harness/MAP.md             # with map-index enabled
   .harness/hooks/
   AGENTS.md
   MEMORY.md
   .claude/skills/*/SKILL.md   # if you picked claude
-  opencode.json               # if you picked opencode
+  .opencode/plugins/harness.js # if you picked opencode
   .cursor/rules/              # if you picked cursor
 ```
 
-Day to day:
-
-```bash
-harness optimize             # prune MEMORY.md to budget, archive overflow
-harness optimizations        # inspect project cost controls
-harness doctor               # verify install, scan staged for secrets
-harness bench --compare      # measure against baseline
-harness skill list           # skills with ~token cost
-harness skill search "hook"  # grep skills
-harness memory sync "note"   # append + re-prune
-harness security audit       # run the audit script here
-```
+Review new files before enabling hooks. The formatter can change unstaged files. Existing tool configuration needs a [manual merge](docs/cli.md#claude-settings-merge).
 
 ## CLI
 
-```
+```text
 harness init [--harness <name>] [--auto] [--migrate] [--dry-run] [--force]
 harness doctor [--fix] [--strict] [--json]
 harness status
@@ -132,7 +95,7 @@ harness bench [--compare] [--quick]
 harness optimize
 harness optimizations [enable|disable] [name|all]
 harness map
-harness cost [path]
+harness cost [path] [--all]
 harness skill <list|search|info|add|remove|verify|lint|update> ...
 harness memory <show|prune|sync|edit|stats|search|backup> [note]
 harness instinct <list|enable|disable|test> [name]
@@ -140,7 +103,10 @@ harness research [query|search|remove] ...
 harness security <audit|scan> [--staged]
 harness adapter <list|add|remove> [name]
 harness upgrade [--check]
+harness gui [--port <n>]
 ```
+
+Run `harness --help` for usage or open the [command guide](docs/cli.md) for examples, effects and exit behavior.
 
 Run `harness` to open the workspace. Click a section, then click anywhere on an action row to open it. In submenus, click a setting to toggle it or click **‹ Back** to return. The scroll wheel moves through long lists. Tab and Shift+Tab switch between Project, Tools, and Application. Use the arrow keys to highlight an action and Enter to open it. Type part of any command name to search across all three sections. Esc goes back.
 
@@ -148,77 +114,19 @@ The interactive menu checks for updates at most once every 24 hours per installa
 
 Use `harness --reduced-motion` to skip the animated wordmark. For screen readers, `harness --plain` prints the menus and Settings descriptions as ordinary terminal lines. Enter a command by name or by a unique part of its name.
 
-`harness --help` has the rest. Also [`docs/cli.md`](docs/cli.md).
+Use `harness gui` to inspect a project in a browser. Press Ctrl+K or Cmd+K to find a command.
 
-## How it fits together
+## Working with a project
 
-```
-adapter layer:  Claude Code | Codex | OpenCode | Cursor | Kiro CLI | Kiro | Cline | Aider
-                -------------------------------------------------------------------------
-harness core:   skills | instincts | memory | security | research
-                cache + batch + compress (perf bits)
-                ---------------------------------------------------------
-your project:   .harness / MEMORY.md / AGENTS.md
-```
+1. Run `harness status` to see memory size, the last benchmark and installed tools.
+2. Check `research/findings/` for earlier work. Use `harness research "redirect loop"` to start a finding, then fill in the evidence and plan any multi-file changes with your team.
+3. Run your project tests. Use `harness doctor --strict` to check the installation and staged changes.
+4. Save a short note with `harness memory sync "..."`. Review [memory retention](memory/README.md) before pruning. Archive rotation can drop older lines.
 
-No lock in. Adapters are just file mappings. Remove harness and your project still works, you just lose the caching and guardrails.
+Use `harness optimizations` to inspect settings. [`harness optimize`](docs/cli.md#optimize) also runs hooks and can stop local Ollama runners, including active ones.
 
-## Research first flow
+## Project resources
 
-For anything that touches more than a couple files:
+[Contributing](CONTRIBUTING.md) · [Change history](CHANGELOG.md) · [MIT license](LICENSE)
 
-1. research -> check `research/findings/`, grep codebase, web search if needed
-2. plan -> write `research/plans/<task>.md` (approach, files, risks)
-3. approve -> you give a quick ok (small low risk edits auto approve)
-4. build -> implement
-5. verify -> tests + `harness bench` + `harness doctor`
-6. remember -> `harness optimize` prunes MEMORY.md to budget (overflow archived)
-
-`instincts/research-first` blocks multi-file edits until the plan exists. Annoying at first, saves time later.
-
-## Examples
-
-```bash
-# new next app with harness from the start
-npx create-next-app@latest my-app && cd my-app
-harness init --auto     # needs harness installed, see quick start
-harness doctor --fix
-```
-
-Custom instinct after a TS edit:
-
-```markdown
-# instincts/my-check/SKILL.md
-
----
-
-name: my-check
-trigger: post-edit
-when: "file =~ \\.ts$"
-
----
-
-Run `npm run typecheck` after TS edits. Block commit on failure.
-```
-
-## Contributing
-
-Small PRs are easiest to review. See [CONTRIBUTING.md](CONTRIBUTING.md).
-
-Good first issues are labeled `skill`, `adapter`, `instinct`.
-
-If you touch perf, include a before/after `harness bench`.
-
-## Security
-
-See [SECURITY.md](SECURITY.md). For vulns DM `@theelephantcoder` on Discord or open a GitHub issue and note it's private.
-
-## License
-
-[MIT](LICENSE) - TheElephantCoder
-
-https://github.com/TheElephantCoder/agent-harness
-
-## Contact
-
-Business inquiries: contact@theelephantcoder.com
+Report sensitive issues privately using [SECURITY.md](SECURITY.md). For business inquiries, contact contact@theelephantcoder.com.

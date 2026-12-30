@@ -1,18 +1,18 @@
-.TH HARNESS 1 "October 2026" "agent-harness 0.3.0" "User Commands"
+.TH HARNESS 1 "" "agent-harness" "User Commands"
 .SH NAME
 harness \- performance layer for coding agents
 .SH SYNOPSIS
 .B harness
 [\fICOMMAND\fR] [\fIOPTIONS\fR]
 .SH DESCRIPTION
-Skills, instincts, memory, security and research-first that works the same
-in Claude Code, Codex, Opencode, Cursor, Kiro CLI and Kiro.
+Manage project notes, a repository map, skills and hook scripts.
+Adapter output depends on the selected tool.
 .PP
 Run \fBharness init\fR in your project, then \fBharness doctor\fR to verify.
 .SH COMMANDS
 .TP
 .B init [--harness <name>] [--auto] [--migrate] [--dry-run] [--force]
-Set up harness in current project (preview or overwrite with the last two).
+Set up the current project. Preview with --dry-run. Use --migrate to add missing files or --force to refresh unchanged managed files.
 .TP
 .B doctor [--fix] [--strict] [--json]
 Check adapters, skills, security.
@@ -21,16 +21,19 @@ Check adapters, skills, security.
 Project snapshot: memory, skills, hooks, last benchmark.
 .TP
 .B bench [--compare] [--quick]
-Measure costs, save baseline.
+Execute hooks and save local timings and size estimates. Hooks can modify tracked files.
 .TP
 .B optimize
-Prune memory, repair, report savings.
+Apply retention settings, check scripts and unload local Ollama runners. This can interrupt active work.
 .TP
 .B optimizations [enable|disable] [name|all]
 List, toggle optimizations.
 .TP
 .B map
 Index repo to .harness/MAP.md.
+.TP
+.B cost [path] [--all]
+Estimate token counts for a file or directory.
 .TP
 .B skill <list|search|info|add|remove|verify|lint|update> ...
 List, search, show, fetch, check, refresh skills.
@@ -50,8 +53,8 @@ Run the audit script.
 .B adapter <list|add|remove> [name]
 List, scaffold, drop harnesses.
 .TP
-.B adapter list
-List supported harnesses.
+.B gui [--port <n>]
+Start the local web interface on 127.0.0.1.
 .TP
 .B upgrade [--check]
 Self-update to latest (check only with --check).
