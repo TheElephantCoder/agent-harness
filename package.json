@@ -1,7 +1,7 @@
 {
   "name": "@theelephantcoder/agent-harness",
   "version": "0.4.0",
-  "description": "Performance layer for coding agents. Skills, instincts, memory, security and research-first that works across Claude Code, Codex, Opencode, Cursor, Kiro CLI, Kiro, Cline, Aider.",
+  "description": "Project memory, task context, token budgets and adapter setup for coding tools.",
   "type": "module",
   "bin": {
     "harness": "./dist/harness/cli.js"
@@ -45,16 +45,21 @@
     "oxlint": "^1.94.0"
   },
   "files": [
-    "src/",
+    "src/harness/*.py",
+    "src/harness/*.ts",
     "skills/",
     "instincts/",
-    "memory/",
+    "memory/README.md",
     "security/",
-    "research/",
+    "research/README.md",
+    "research/template.md",
     "adapters/",
     "docs/",
     "templates/",
     "AGENTS.md",
+    "SECURITY.md",
+    "CONTRIBUTING.md",
+    "CHANGELOG.md",
     "README.md",
     "LICENSE",
     "dist/"

@@ -39,7 +39,7 @@ if [ ! -f dist/harness/cli.js ]; then
 fi
 # quick smoke test with plain node (like brew test does)
 node dist/harness/cli.js --version
-node dist/harness/cli.js doctor | head -5
+node dist/harness/cli.js doctor
 
 rm -rf "$STAGE"
 mkdir -p "$STAGE/DEBIAN"
@@ -57,24 +57,16 @@ Architecture: $ARCH
 Maintainer: TheElephantCoder
 Depends: nodejs (>= 20) | node (>= 20), git, bash, python3
 Recommends: pipx
-Description: Performance layer for coding agents
- Skills, instincts, memory, security and research-first
- that works across Claude Code, Codex, Opencode, Cursor,
- Kiro CLI and Kiro. No telemetry, just markdown + JSON.
- .
- Install and run harness doctor to verify.
+Description: Project context and memory for coding tools
+ Search tracked code, estimate context costs and maintain project notes.
+ Run harness adapter list for supported tool configurations.
 CONTROL
 
-# copy runtime files (no node_modules, no .git)
-# dist is the compiled CLI, the rest is markdown + shell
-mkdir -p "$STAGE/usr/lib/agent-harness/dist"
-cp -r dist/harness "$STAGE/usr/lib/agent-harness/dist/"
-cp -r skills instincts memory security research adapters templates "$STAGE/usr/lib/agent-harness/"
-cp AGENTS.md README.md LICENSE "$STAGE/usr/lib/agent-harness/"
-cp package.json "$STAGE/usr/lib/agent-harness/"
-# Shared context and terminal helpers are needed by the Node entry point.
-mkdir -p "$STAGE/usr/lib/agent-harness/src/harness"
-cp src/harness/*.py "$STAGE/usr/lib/agent-harness/src/harness/"
+# Use the same allowlist as npm, including the shared Python helpers.
+PACK_DIR=$(mktemp -d)
+trap 'rm -rf "$PACK_DIR"' EXIT
+npm pack --ignore-scripts --silent --pack-destination "$PACK_DIR"
+tar -xzf "$PACK_DIR"/*.tgz --strip-components=1 -C "$STAGE/usr/lib/agent-harness"
 
 # wrapper in /usr/bin that calls node on the compiled JS
 cat > "$STAGE/usr/bin/harness" <<WRAPPER
@@ -94,10 +86,9 @@ cp LICENSE "$STAGE/usr/share/doc/agent-harness/copyright" 2>/dev/null || true
 find "$STAGE" -type d -exec chmod 755 {} \;
 find "$STAGE/usr/lib/agent-harness" -type f -exec chmod 644 {} \;
 chmod 755 "$STAGE/usr/bin/harness"
-chmod 755 "$STAGE/usr/lib/agent-harness/security/audit.sh" 2>/dev/null || true
-chmod 755 "$STAGE/usr/lib/agent-harness/instincts"/*/**.sh 2>/dev/null || true
-find "$STAGE/usr/lib/agent-harness/instincts" -name "*.sh" -exec chmod 755 {} \; 2>/dev/null || true
-find "$STAGE/usr/lib/agent-harness/scripts" -name "*.sh" -exec chmod 755 {} \; 2>/dev/null || true
+chmod 755 "$STAGE/usr/lib/agent-harness/dist/harness/cli.js"
+find "$STAGE/usr/lib/agent-harness" -name "*.sh" -type f -exec chmod 755 {} +
+node "$STAGE/usr/lib/agent-harness/dist/harness/cli.js" doctor
 
 mkdir -p "$OUTDIR"
 dpkg-deb --build "$STAGE" "$OUTDIR/${PKGNAME}_${VERSION}_${ARCH}.deb"

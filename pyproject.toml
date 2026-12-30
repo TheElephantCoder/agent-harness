@@ -5,7 +5,7 @@ build-backend = "setuptools.build_meta"
 [project]
 name = "agent-harness-cli"
 version = "0.4.0"
-description = "Performance layer for coding agents. Skills, instincts, memory, security and research-first for Claude Code, Codex, Opencode, Cursor, Kiro CLI, Kiro, Cline, Aider."
+description = "Project memory, task context, token budgets and adapter setup for coding tools."
 readme = "README.md"
 requires-python = ">=3.9"
 license = { text = "MIT" }

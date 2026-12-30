@@ -1,0 +1,7 @@
+# Keep repository-local tooling and operator notes out of source archives.
+/.claude export-ignore
+/.cursor export-ignore
+/.opencode export-ignore
+/opencode.json export-ignore
+/memory/USER.md export-ignore
+/memory/SOUL.md export-ignore
