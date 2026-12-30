@@ -38,3 +38,8 @@ Quote patterns to protect them from shell expansion. Patterns are case-sensitive
 ## Review a proposed commit
 
 Use `harness context "validation" --staged --lines 3` to inspect added and modified files as staged, including files edited again or removed in the working tree. This searches full staged files. Unchanged files and staged deletions are excluded.
+
+
+## Prepare a work-in-progress handoff
+
+`harness context --changed --markdown --budget 1000` includes working copies of files with staged or unstaged changes. Use `--staged` instead for the proposed commit. With either scope you may omit the query to list eligible files in path order, with excerpts starting at line 1. Add terms to focus on a topic within those files. These are file excerpts, not patch hunks.

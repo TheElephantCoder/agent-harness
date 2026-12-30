@@ -96,3 +96,19 @@ def test_context_staged(context, tmp_path):
     assert "gone:1" in result and "one file:1" in result and "large:" not in result
     assert "No matching" in context("working", "--staged")
     assert "one file:1" in context("working")
+
+
+def test_context_changed(context, tmp_path):
+    track(tmp_path, **{"stable": "old", "edit": "old"})
+    subprocess.run(["git", "-c", "user.name=Fixture", "-c", "user.email=fixture@example.org",
+                    "commit", "-qm", "baseline"], cwd=tmp_path, check=True)
+    (tmp_path / "edit").write_text("new")
+    track(tmp_path, **{"added": "index"})
+    (tmp_path / "added").write_text("later")
+    assert context("--changed").splitlines() == ["added:1", "edit:1"]
+    assert context("--staged").strip() == "added:1"
+    assert "later" in context("--changed", "--markdown")
+    assert "index" in context("--staged", "--markdown")
+    assert context("new", "--changed").strip() == "edit:1"
+    context("--changed", "--staged", fail=True)
+    context(fail=True)

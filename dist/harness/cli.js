@@ -65,7 +65,7 @@ usage: harness <command> [options]
   optimize                                       prune memory, repair, report savings
   optimizations [enable|disable] [name|all]      list, toggle optimizations
   map                                            index repo to .harness/MAP.md
-  context <query> [options]                      rank project files for a task (context --help)
+  context [query] [options]                      rank project files for a task (context --help)
   cost [path] [--all] [--json] [--budget N] [--group dir|ext]                            token estimate per file vs load budgets
   skill <list|search|info|add|remove|verify|lint|update> ... list, search, show, fetch, check, refresh skills
   memory <show|prune|sync|edit|stats|search|backup> [note] show, prune, append, edit, inspect MEMORY.md

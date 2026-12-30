@@ -46,9 +46,11 @@ def indexed_bytes(oid):
 
 def sources(args):
     selected = None
-    if args.staged:
-        selected = set(git("diff", "--cached", "--relative", "--name-only", "-z", "--no-renames",
-                           "--diff-filter=ACMT", "--", ".").split(b"\0"))
+    if args.staged or args.changed:
+        flags = ("--relative", "--name-only", "-z", "--no-renames", "--diff-filter=ACMT", "--", ".")
+        selected = set(git("diff", "--cached", *flags).split(b"\0"))
+        if args.changed:
+            selected.update(git("diff", *flags).split(b"\0"))
     for item in git("ls-files", "-z", "--stage", "--", ".").split(b"\0"):
         if not item:
             continue
@@ -84,14 +86,14 @@ def rank(path, text, terms, radius):
     name = path.casefold()
     content = text.casefold()
     matches = [term for term in terms if term in name or term in content]
-    if not matches:
+    if terms and not matches:
         return None
     path_hits = sum(term in name for term in matches)
     count = sum(min(10, content.count(term)) for term in matches)
     score = (len(matches), path_hits, count)
     lines = text.splitlines()
     best, anchor = 0, 0
-    for i, line in enumerate(lines):
+    for i, line in enumerate(lines if terms else []):
         folded = line.casefold()
         coverage = sum(t in folded for t in matches)
         if coverage > best:
@@ -129,7 +131,7 @@ def pack(rows, limit, budget):
 def run(argv):
     parser = argparse.ArgumentParser(prog="harness context", allow_abbrev=False,
                                      description="Find tracked files for a task locally.")
-    parser.add_argument("query", nargs="+")
+    parser.add_argument("query", nargs="*")
     parser.add_argument("--limit", type=int, default=8, metavar="N")
     parser.add_argument("--lines", type=int, choices=range(21), metavar="N",
                         help="show the best match and N surrounding lines (0–20)")
@@ -139,6 +141,7 @@ def run(argv):
                         help="omit matching paths, repeat as needed")
     scope = parser.add_mutually_exclusive_group()
     scope.add_argument("--staged", action="store_true", help="search staged files as committed")
+    scope.add_argument("--changed", action="store_true", help="working copies of staged or modified files")
     formats = parser.add_mutually_exclusive_group()
     formats.add_argument("--json", action="store_true", help="emit structured results")
     formats.add_argument("--markdown", action="store_true", help="write a cited Markdown handoff")
@@ -149,7 +152,9 @@ def run(argv):
     if args.markdown and args.lines is None:
         args.lines = 2
     terms = list(dict.fromkeys(" ".join(args.query).casefold().split()))
-    if not 1 <= len(terms) <= 16 or not 1 <= args.limit <= 100:
+    if not terms and not (args.changed or args.staged):
+        parser.error("supply a query, --changed or --staged")
+    if len(terms) > 16 or not 1 <= args.limit <= 100:
         parser.error("use 1–16 search terms and a limit from 1 to 100")
     try:
         rows = [row for path, text in sources(args) if (row := rank(path, text, terms, args.lines))]
