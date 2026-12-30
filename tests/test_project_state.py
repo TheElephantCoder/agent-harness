@@ -1136,3 +1136,21 @@ def test_backup_archive_is_explicit_and_never_follows_links(harness, tmp_path):
     harness("memory", "backup", "--archive", status=1)
     harness("memory", "backup", "--archiv", status=1)
     assert len(list(tmp_path.glob("MEMORY.archive.backup.*.md"))) == 2
+
+
+def test_memory_windows_line_endings_match_cost_and_manifest(harness, tmp_path):
+    import hashlib
+
+    harness("init")
+    note = tmp_path / "MEMORY.md"
+    note.write_bytes(b"ab\r\n" * 2001)
+    assert json.loads(harness("memory", "stats", "--json"))["active"]["tokens"] == 2001
+    assert json.loads(harness("cost", "MEMORY.md", "--json"))["total"] == 2001
+    assert "~2001 -> ~2000 tokens, 1 line to archive" in harness("memory", "prune", "--dry-run")
+    harness("memory", "prune")
+    assert note.read_bytes() == b"ab\r\n" * 1999 + b"ab"
+    assert (tmp_path / "MEMORY.archive.md").read_bytes().endswith(b"\n\nab\r\n")
+    state = json.loads((tmp_path / ".harness/config.json").read_bytes())
+    entry = next(f for f in state["files"] if f["path"] == "MEMORY.md")
+    assert entry["sha"] == hashlib.sha256(note.read_bytes()).hexdigest()
+    harness("doctor", "--strict")

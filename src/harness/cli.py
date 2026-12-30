@@ -1162,7 +1162,7 @@ def cmd_doctor(args=None):
                           "warnings": jWarns, "version": VERSION}, indent=2))
     return state["ok"]
 
-def read_utf8_text(path, *, newline=None):
+def read_utf8_text(path, *, newline=""):
     try:
         return read_text(path, newline=newline)
     except UnicodeDecodeError:
@@ -1184,7 +1184,10 @@ def plan_prune(text, budget):
     rest = lines[len(kept):]
     if not rest or rest == [""]:
         return text, []
-    return "\n".join(kept), rest
+    # Splitting on LF leaves a boundary CR and possibly a final empty field.
+    if rest[-1] == "":
+        rest.pop()
+    return "\n".join(kept).removesuffix("\r"), rest
 
 
 def archive_entry(rest):
@@ -1503,7 +1506,7 @@ def cmd_init(args=None):
         overwriting = force and rel in tracked
         if exists and not force and force_all and rel not in memory_paths:
             want = recorded.get(rel)
-            current = read_text(abs_path) if want is not None else None
+            current = read_utf8_text(abs_path) if want is not None else None
             overwriting = current is not None and sha256(current) == want
             if not dry and want is not None and not overwriting:
                 print(f"[harness] init - {rel} edited by you, keeping (delete it to force overwrite)")
@@ -2376,7 +2379,7 @@ def refresh_manifest_sha(cwd, rel):
             manifest = json.load(stream)
         if not isinstance(manifest, dict) or not isinstance(manifest.get("files"), list):
             return False
-        with open(os.path.join(cwd, rel), encoding="utf-8") as stream:
+        with open(os.path.join(cwd, rel), encoding="utf-8", newline="") as stream:
             entry = {"path": rel, "sha": sha256(stream.read())}
         for index, item in enumerate(manifest["files"]):
             if item == rel or (isinstance(item, dict) and item.get("path") == rel):

@@ -2604,7 +2604,10 @@ function planPrune(text, budget) {
     if (rest.length === 0 || (rest.length === 1 && rest[0] === "")) {
         return { kept: text, rest: [] };
     }
-    return { kept: kept.join("\n"), rest };
+    // Splitting on LF leaves a boundary CR and possibly a final empty field.
+    if (rest.at(-1) === "")
+        rest.pop();
+    return { kept: kept.join("\n").replace(/\r$/, ""), rest };
 }
 function archiveEntry(rest) {
     const stamp = new Date().toISOString().slice(0, 10);
