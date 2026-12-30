@@ -56,7 +56,13 @@ def sources():
             continue
 
 
-def rank(path, text, terms):
+def excerpt(line):
+    # Control characters, including terminal escape sequences, are never rendered.
+    clean = "".join(c if c.isprintable() else " " for c in line.expandtabs(4))
+    return clean if len(clean) <= 240 else clean[:239] + "…"
+
+
+def rank(path, text, terms, radius):
     name = path.casefold()
     content = text.casefold()
     matches = [term for term in terms if term in name or term in content]
@@ -65,9 +71,21 @@ def rank(path, text, terms):
     path_hits = sum(term in name for term in matches)
     count = sum(min(10, content.count(term)) for term in matches)
     score = (len(matches), path_hits, count)
-    line = next((i for i, value in enumerate(text.splitlines(), 1)
-                 if any(t in value.casefold() for t in matches)), 1)
-    return {"path": path, "line": line, "rank": score}
+    lines = text.splitlines()
+    best, anchor = 0, 0
+    for i, line in enumerate(lines):
+        folded = line.casefold()
+        coverage = sum(t in folded for t in matches)
+        if coverage > best:
+            best, anchor = coverage, i
+            if coverage == len(matches):
+                break
+    row = {"path": path, "line": anchor + 1, "rank": score}
+    if radius is not None:
+        start = max(0, anchor - radius)
+        row["start"] = start + 1
+        row["lines"] = [excerpt(s) for s in lines[start:anchor + radius + 1]]
+    return row
 
 
 def run(argv):
@@ -75,18 +93,22 @@ def run(argv):
                                      description="Find tracked files for a task locally.")
     parser.add_argument("query", nargs="+")
     parser.add_argument("--limit", type=int, default=8, metavar="N")
+    parser.add_argument("--lines", type=int, choices=range(21), metavar="N",
+                        help="show the best match and N surrounding lines (0–20)")
     args = parser.parse_args(argv)
     terms = list(dict.fromkeys(" ".join(args.query).casefold().split()))
     if not 1 <= len(terms) <= 16 or not 1 <= args.limit <= 100:
         parser.error("use 1–16 search terms and a limit from 1 to 100")
     try:
-        rows = [row for path, text in sources() if (row := rank(path, text, terms))]
+        rows = [row for path, text in sources() if (row := rank(path, text, terms, args.lines))]
     except (OSError, subprocess.SubprocessError):
         print("[harness] context needs a readable Git checkout", file=sys.stderr)
         return 1
     rows.sort(key=lambda r: (tuple(-v for v in r["rank"]), r["path"]))
     for row in rows[:args.limit]:
         print(f"{row['path']}:{row['line']}")
+        for number, line in enumerate(row.get("lines", []), row.get("start", 1)):
+            print(f"  {number:>5} | {line}")
     if not rows:
         print("No matching tracked files.")
     return 0

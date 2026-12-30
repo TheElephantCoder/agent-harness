@@ -48,3 +48,13 @@ def test_context_private(context, tmp_path):
     (tmp_path / "dir").rename(tmp_path / "real")
     (tmp_path / "dir").symlink_to("real")
     assert "No matching" in context("needle")
+
+
+def test_context_window(context, tmp_path):
+    track(tmp_path, **{"a.py": "retry\nprevious\nretry payment\nend\x1b[31m\nafter"})
+    result = context("retry payment", "--lines", "1")
+    assert result.startswith("a.py:3\n")
+    assert "2 | previous" in result and "4 | end" in result
+    assert "\x1b" not in result and "after" not in result
+    assert "previous" not in context("retry payment", "--lines", "0")
+    context("retry", "--lines", "21", fail=True)

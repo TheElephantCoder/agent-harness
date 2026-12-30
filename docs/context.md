@@ -5,3 +5,8 @@ Run `harness context redirect loop --limit 5` from a Git checkout. The Node and 
 Search is case-insensitive. Files matching more distinct words rank first, followed by path matches and occurrence counts capped at ten per word. Ties use path order. Use up to 16 words and set `--limit` between 1 and 100 (default 8).
 
 The default search reads the working copies of tracked files under the current directory. Untracked files, symlinks, hidden paths, build directories, common private filenames, binary data, invalid UTF-8 and files over 512 KiB are excluded. Review results before sharing. Filename filtering cannot identify every secret.
+
+
+## Read a match
+
+`harness context "retry payment" --lines 2` prints the best matching line with two lines above and below. The earliest line covering the most query terms wins. A path-only match points at line 1. Omit `--lines` to keep source text out of the output. Excerpts replace control characters and shorten lines over 240 characters.
