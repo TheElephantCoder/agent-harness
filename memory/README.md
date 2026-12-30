@@ -28,3 +28,8 @@ With `archive-rotate` enabled, `harness memory prune` and `harness optimize` kee
 ## Inspect usage from scripts
 
 `harness memory stats --json` reports active and archive token estimates, physical lines, heading counts and whether pruning and rotation are enabled. A missing archive is `null`. Empty files have zero lines. A final newline does not add an extra line. The report omits note text.
+
+
+## Interactive safeguards
+
+In **Tools → Memory**, use **Preview pruning** or **Backup archive** to prepare. The terminal menu shows a preview before applying pruning or running Optimize. Only `y` or `yes` confirms. Direct CLI commands remain non-interactive for scripts.

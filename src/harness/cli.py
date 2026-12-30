@@ -253,7 +253,8 @@ def show_menu():
     elif picked == 3:
         bench_menu()
     elif picked == 4:
-        cmd_optimize()
+        if confirm_prune(optimize=True):
+            cmd_optimize()
     elif picked == 5:
         show_settings()
         return False
@@ -393,13 +394,23 @@ def skills_menu():
         if n:
             cmd_skill_update(n)
 
+def confirm_prune(optimize=False):
+    if not prune_project_memory(preview=True):
+        return False
+    if optimize:
+        print("Optimize may format files and interrupt active Ollama runners.")
+    answer = ask_question("Run optimize? [y/N]" if optimize else "Apply pruning? [y/N]")
+    return (answer or "").strip().lower() in ("y", "yes")
+
+
 def memory_menu():
-    picked = pick("Memory", ["Show", "Prune", "Sync a note", "Edit", "Stats", "Search", "Backup", "Back"])
+    picked = pick("Memory", ["Show", "Prune", "Sync a note", "Edit", "Stats", "Search", "Backup", "Backup archive", "Preview pruning", "Back"])
     if picked == 0:
         text = read_text(os.path.join(os.getcwd(), "MEMORY.md"))
         print(text if text is not None else "[harness] memory - no MEMORY.md here (run harness init)")
     elif picked == 1:
-        cmd_memory_prune()
+        if confirm_prune():
+            cmd_memory_prune()
     elif picked == 2:
         n = ask_question("Note to append?")
         if n:
@@ -414,6 +425,10 @@ def memory_menu():
             cmd_memory_search(n)
     elif picked == 6:
         cmd_memory_backup()
+    elif picked == 7:
+        cmd_memory_backup(archive=True)
+    elif picked == 8:
+        prune_project_memory(preview=True)
 
 def instinct_menu():
     picked = pick("Instincts", ["List", "Enable", "Disable", "Test hook", "Back"])

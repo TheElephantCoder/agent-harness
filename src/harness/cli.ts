@@ -375,7 +375,7 @@ async function showMenu(): Promise<boolean> {
   } else if (picked === 3) {
     await benchMenu();
   } else if (picked === 4) {
-    await runCommand("optimize", []);
+    if (await confirmPrune(true)) await runCommand("optimize", []);
   } else if (picked === 5) {
     await showSettings();
     return false;
@@ -558,6 +558,13 @@ async function skillsMenu(): Promise<void> {
   }
 }
 
+async function confirmPrune(optimize = false): Promise<boolean> {
+  if (!pruneProjectMemory(true)) return false;
+  if (optimize) console.log("Optimize may format files and interrupt active Ollama runners.");
+  const answer = await askQuestion(optimize ? "Run optimize? [y/N]" : "Apply pruning? [y/N]");
+  return /^(y|yes)$/i.test(answer.trim());
+}
+
 async function memoryMenu(): Promise<void> {
   const picked = await selectOption("Memory", [
     "Show",
@@ -567,12 +574,14 @@ async function memoryMenu(): Promise<void> {
     "Stats",
     "Search",
     "Backup",
+    "Backup archive",
+    "Preview pruning",
     "Back",
   ]);
   if (picked === 0) {
     await runCommand("memory", ["show"]);
   } else if (picked === 1) {
-    await runCommand("memory", ["prune"]);
+    if (await confirmPrune()) await runCommand("memory", ["prune"]);
   } else if (picked === 2) {
     const n = await askQuestion("Note to append?");
     if (n) await runCommand("memory", ["sync", n]);
@@ -585,6 +594,10 @@ async function memoryMenu(): Promise<void> {
     if (n) await runCommand("memory", ["search", n]);
   } else if (picked === 6) {
     await runCommand("memory", ["backup"]);
+  } else if (picked === 7) {
+    await runCommand("memory", ["backup", "--archive"]);
+  } else if (picked === 8) {
+    await runCommand("memory", ["prune", "--dry-run"]);
   }
 }
 

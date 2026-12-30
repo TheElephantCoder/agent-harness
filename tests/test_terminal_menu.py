@@ -132,3 +132,18 @@ def test_plain_menu_accepts_command_name_without_control_sequences(tmp_path, fro
     assert "Command name" in result.stdout
     assert "bye." in result.stdout
     assert "\x1b" not in result.stdout
+
+
+@pytest.mark.parametrize("frontend", ["node", "python"])
+def test_terminal_menu_cancels_optimize_at_eof(tmp_path, frontend):
+    root = Path(__file__).resolve().parents[1]
+    entry = (["node", root / "dist/harness/cli.js"] if frontend == "node"
+             else [sys.executable, root / "src/harness/cli.py"])
+    memory = tmp_path / "MEMORY.md"
+    original = "abcdefgh\n" * 1200
+    memory.write_text(original)
+    result = subprocess.run([*entry, "--plain"], cwd=tmp_path, text=True, timeout=6,
+                            input="Optimize this project\n", capture_output=True)
+    assert "Run optimize? [y/N]" in result.stdout and "preview" in result.stdout
+    assert memory.read_text() == original
+    assert not (tmp_path / "MEMORY.archive.md").exists()
