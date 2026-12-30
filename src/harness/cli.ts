@@ -94,7 +94,7 @@ usage: harness <command> [options]
   optimize                                       prune memory, repair, report savings
   optimizations [enable|disable] [name|all]      list, toggle optimizations
   map                                            index repo to .harness/MAP.md
-  cost [path] [--all] [--json]                            token estimate per file vs load budgets
+  cost [path] [--all] [--json] [--budget N]                            token estimate per file vs load budgets
   skill <list|search|info|add|remove|verify|lint|update> ... list, search, show, fetch, check, refresh skills
   memory <show|prune|sync|edit|stats|search|backup> [note] show, prune, append, edit, inspect MEMORY.md
   instinct <list|enable|disable|test> [name]     list, toggle, run hooks
@@ -3811,25 +3811,39 @@ function costBudgetLine(total: number): string {
 }
 
 function cmdCost(flags: string[]): boolean {
+  flags = [...flags];
+  const at = flags.indexOf("--budget");
+  let budget: number | undefined;
+  if (at >= 0) {
+    const value = flags[at + 1] ?? "";
+    if (!/^[0-9]{1,12}$/.test(value) || flags.lastIndexOf("--budget") !== at) {
+      console.log(flags.includes("--json") ? JSON.stringify({error: "invalid budget"}) :
+        "[harness] cost - --budget needs one nonnegative integer up to 12 digits");
+      return false;
+    }
+    budget = Number(value);
+    flags.splice(at, 2);
+  }
   const bad = flags.find((f) => f.startsWith("--") && f !== "--all" && f !== "--json");
   if (bad) {
     console.log(
-      `[harness] cost - unknown flag ${bad} (harness cost [path] [--all] [--json])`,
+      `[harness] cost - unknown flag ${bad} (harness cost [path] [--all] [--json] [--budget N])`,
     );
     return false;
   }
   const paths = flags.filter((arg) => arg !== "--all" && arg !== "--json");
   if (paths.length > 1) {
-    console.log("[harness] cost accepts at most one path (harness cost [path] [--all] [--json])");
+    console.log("[harness] cost accepts at most one path (harness cost [path] [--all] [--json] [--budget N])");
     return false;
   }
   const target = paths[0] ?? ".";
   const r = costReport(process.cwd(), target, flags.includes("--all"));
+  const within = budget === undefined || r.total <= budget;
   if (flags.includes("--json")) {
-    const report = {target, total: r.total, files: r.files, skippedBinary: r.skippedBinary,
+    const report = {target, ...(budget === undefined ? {} : {budget, withinBudget: within && !r.targetUnavailable}), total: r.total, files: r.files, skippedBinary: r.skippedBinary,
       skippedLarge: r.skippedLarge, ...(r.targetUnavailable ? {error: "cannot inspect target"} : {})};
     console.log(JSON.stringify(report));
-    return !r.targetUnavailable;
+    return !r.targetUnavailable && within;
   }
   if (r.targetUnavailable) {
     console.log(`[harness] cost - cannot inspect ${target}`);
@@ -3863,7 +3877,10 @@ function cmdCost(flags: string[]): boolean {
     );
   }
   console.log(costBudgetLine(r.total));
-  return true;
+  if (budget !== undefined) {
+    console.log(`  budget ${budget} - ${Math.abs(budget - r.total)} tokens ${within ? "remaining" : "over"}`);
+  }
+  return within;
 }
 
 interface Optimization {

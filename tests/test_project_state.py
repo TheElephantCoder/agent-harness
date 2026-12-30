@@ -1060,3 +1060,14 @@ def test_cost_json_has_every_file_and_stable_order(harness, tmp_path):
     assert result["files"] == [{"rel": f"{folder.name}/{p.name}", "tokens": 1}
                                for p in sorted(folder.iterdir()) if p.name != "image"]
     assert json.loads(harness("cost", "missing", "--json", status=1))["error"]
+
+
+def test_cost_budget_checks_whole_report(harness, tmp_path):
+    for i in range(14):
+        (tmp_path / str(i)).write_text("text")
+    assert "0 tokens remaining" in harness("cost", "--budget", "14")
+    result = json.loads(harness("cost", "--json", "--budget", "13", status=1))
+    assert result["withinBudget"] is False and result["total"] == 14
+    assert "14 tokens over" in harness("cost", "--budget", "0", status=1)
+    for args in [(), ("-1",), ("5.2",), ("2", "--budget", "5")]:
+        assert "error" in json.loads(harness("cost", "--json", "--budget", *args, status=1))

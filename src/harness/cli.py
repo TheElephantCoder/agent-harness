@@ -1938,6 +1938,16 @@ def _cost_budget_line(total):
 
 def cmd_cost(arg_list=None):
     arg_list = list(arg_list or [])
+    budget = None
+    if "--budget" in arg_list:
+        at = arg_list.index("--budget")
+        value = arg_list[at + 1] if at + 1 < len(arg_list) else ""
+        if not re.fullmatch("[0-9]{1,12}", value) or arg_list.count("--budget") != 1:
+            print(json.dumps({"error": "invalid budget"}) if "--json" in arg_list
+                  else "[harness] cost - --budget needs one nonnegative integer up to 12 digits")
+            return False
+        budget = int(value)
+        del arg_list[at:at + 2]
     bad = next((f for f in arg_list if f.startswith("--") and f not in ("--all", "--json")), None)
     if bad:
         print(f"[harness] cost - unknown flag {bad} (harness cost [path] [--all])")
@@ -1948,13 +1958,16 @@ def cmd_cost(arg_list=None):
         return False
     target = paths[0] if paths else "."
     r = cost_rows(os.getcwd(), target, "--all" in arg_list)
+    within = budget is None or r["total"] <= budget
     if "--json" in arg_list:
         report = {"target": target, "total": r["total"], "files": r["rows"],
                   "skippedBinary": r["binary"], "skippedLarge": r["large"]}
         if r.get("target_unavailable"):
             report["error"] = "cannot inspect target"
+        if budget is not None:
+            report.update(budget=budget, withinBudget=within and "error" not in report)
         print(json.dumps(report))
-        return "error" not in report
+        return "error" not in report and within
     if r.get("target_unavailable"):
         print(f"[harness] cost - cannot inspect {target}")
         return False
@@ -1974,7 +1987,9 @@ def cmd_cost(arg_list=None):
     if r["binary"] + r["large"]:
         print(f"  ... {r['binary']} binary, {r['large']} oversize file{'s' if r['large'] != 1 else ''} skipped")
     print(_cost_budget_line(r["total"]))
-    return True
+    if budget is not None:
+        print(f"  budget {budget} - {abs(budget - r['total'])} tokens {'remaining' if within else 'over'}")
+    return within
 
 OPTIMIZATIONS = [
     {"name": "slim-agents", "scope": "ram",
