@@ -1,6 +1,7 @@
 """Local context selection shared by the two command-line entry points."""
 import argparse
 import json
+from fnmatch import fnmatchcase
 from pathlib import Path
 import stat
 import subprocess
@@ -37,7 +38,7 @@ def working_bytes(path):
         return stream.read(MAX_BYTES + 1)
 
 
-def sources():
+def sources(args):
     for item in git("ls-files", "-z", "--stage", "--", ".").split(b"\0"):
         if not item:
             continue
@@ -48,6 +49,10 @@ def sources():
         try:
             path = raw.decode("utf-8")
             if not allowed(path):
+                continue
+            if args.include and not any(fnmatchcase(path, pattern) for pattern in args.include):
+                continue
+            if any(fnmatchcase(path, pattern) for pattern in args.exclude):
                 continue
             data = working_bytes(path)
             if not data or len(data) > MAX_BYTES or b"\0" in data:
@@ -116,6 +121,10 @@ def run(argv):
     parser.add_argument("--limit", type=int, default=8, metavar="N")
     parser.add_argument("--lines", type=int, choices=range(21), metavar="N",
                         help="show the best match and N surrounding lines (0–20)")
+    parser.add_argument("--include", action="append", default=[], metavar="GLOB",
+                        help="restrict to matching paths, repeat for alternatives")
+    parser.add_argument("--exclude", action="append", default=[], metavar="GLOB",
+                        help="omit matching paths, repeat as needed")
     formats = parser.add_mutually_exclusive_group()
     formats.add_argument("--json", action="store_true", help="emit structured results")
     formats.add_argument("--markdown", action="store_true", help="write a cited Markdown handoff")
@@ -129,7 +138,7 @@ def run(argv):
     if not 1 <= len(terms) <= 16 or not 1 <= args.limit <= 100:
         parser.error("use 1–16 search terms and a limit from 1 to 100")
     try:
-        rows = [row for path, text in sources() if (row := rank(path, text, terms, args.lines))]
+        rows = [row for path, text in sources(args) if (row := rank(path, text, terms, args.lines))]
     except (OSError, subprocess.SubprocessError):
         print("[harness] context needs a readable Git checkout", file=sys.stderr)
         return 1

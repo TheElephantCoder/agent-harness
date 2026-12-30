@@ -78,3 +78,11 @@ def test_context_json(context, tmp_path):
     assert data["files"][0]["start"] == 1
     assert json.loads(context("absent", "--json")) == {"matches": 0, "files": []}
     context("one", "--json", "--markdown", fail=True)
+
+
+def test_context_filter(context, tmp_path):
+    track(tmp_path, **{name: "request" for name in ["src/a.py", "src/a.test.py", "lib/a.ts",
+                                                   "src/.private", "src/nested/b.js", "z.txt"]})
+    args = ["request", "--include", "src/*", "--include", "*.ts", "--exclude", "*.test.*"]
+    assert context(*args).splitlines() == ["lib/a.ts:1", "src/a.py:1", "src/nested/b.js:1"]
+    assert context(*args, "--exclude", "src/*").strip() == "lib/a.ts:1"

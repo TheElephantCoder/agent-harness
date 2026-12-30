@@ -24,3 +24,12 @@ Markdown includes path and line citations with indented code. The default is two
 ## Feed another tool
 
 `harness context "retry payment" --json --limit 3` reports `matches` before the result limit and a `files` array with `path` and one-based `line`. Only `--lines N` includes the excerpt’s first line number (`start`) and text (`lines`). JSON and Markdown are alternative formats.
+
+
+## Narrow the search
+
+```bash
+harness context request --include 'src/*' --include '*.ts' --exclude '*.test.*'
+```
+
+Quote patterns to protect them from shell expansion. Patterns are case-sensitive and `*` spans directories. Any inclusion can match. Exclusions win. Even an explicit inclusion cannot opt private or ignored file types back in.
