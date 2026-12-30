@@ -24,7 +24,7 @@ harness gui [--port <n>]
 
 ## Interactive menu
 
-Run `harness` in a terminal. Tab or Shift+Tab switches sections, arrow keys move, Enter selects and Esc goes back. Click a row or type part of its name to find it. Use `harness --plain` for a line-based interface and `harness --reduced-motion` to skip the animation. See [updating](#upgrade) for the update callout.
+Run `harness` in a terminal. Tab or Shift+Tab switches sections, arrow keys move, Enter selects and Esc goes back. Click a row or type part of its name to find it. Use `harness --plain` for a line-based interface and `harness --reduced-motion` to skip the animation. Open **Tools → Task context** to search source or inspect changes. Use **Tools → Token costs** for a file, directory or extension breakdown. See [updating](#upgrade) for the update callout.
 
 ## gui
 

@@ -360,10 +360,12 @@ async function showMenu(): Promise<boolean> {
     "Upgrade",
     "Local models",
     "Web GUI",
+    "Task context",
+    "Token costs",
     "Quit",
   ];
   const picked = await selectOption("What do you want to do?", options);
-  if (picked < 0 || picked === 16) return true;
+  if (picked < 0 || picked === options.length - 1) return true;
   if (picked === 0) {
     await setupMenu();
   } else if (picked === 1) {
@@ -397,6 +399,20 @@ async function showMenu(): Promise<boolean> {
     await localModelsMenu();
   } else if (picked === 15) {
     await runCommand("gui", []);
+  } else if (picked === 16) {
+    const kind = await selectOption("Task context", [
+      "Find source", "Review staged files", "Working changes", "Back",
+    ]);
+    if (kind === 0) {
+      const query = await askQuestion("Search tracked code for?");
+      if (query) await runCommand("context", ["--lines", "2", "--", query]);
+    } else if (kind === 1 || kind === 2) {
+      await runCommand("context", [kind === 1 ? "--staged" : "--changed", "--markdown"]);
+    }
+  } else if (picked === 17) {
+    const kind = await selectOption("Token costs", ["Files", "Directories", "Extensions", "Back"]);
+    if (kind === 0) await runCommand("cost", []);
+    if (kind === 1 || kind === 2) await runCommand("cost", ["--group", kind === 1 ? "dir" : "ext"]);
   }
   if (panelScript && !backedOut)
     await askQuestion("Press Enter to return to the menu.");

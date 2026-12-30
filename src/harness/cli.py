@@ -207,6 +207,17 @@ def pick_adapter(title):
         return None
     return names[picked]
 
+def cmd_context(argv):
+    if __package__:
+        from .context_pack import run
+    else:
+        from context_pack import run
+    try:
+        return run(argv)
+    except SystemExit as error:
+        return error.code
+
+
 def show_menu():
     global _update_ready
     options = [
@@ -226,10 +237,12 @@ def show_menu():
         "Upgrade",
         "Local models",
         "Web GUI",
+        "Task context",
+        "Token costs",
         "Quit",
     ]
     picked = pick("What do you want to do?", options)
-    if picked is None or picked < 0 or picked == 16:
+    if picked is None or picked < 0 or picked == len(options) - 1:
         return True
     if picked == 0:
         setup_menu()
@@ -265,6 +278,20 @@ def show_menu():
         local_models_menu()
     elif picked == 15:
         cmd_gui()
+    elif picked == 16:
+        kind = pick("Task context", ["Find source", "Review staged files", "Working changes", "Back"])
+        if kind == 0:
+            query = ask_question("Search tracked code for?")
+            if query:
+                cmd_context(["--lines", "2", "--", query])
+        elif kind in (1, 2):
+            cmd_context(["--staged" if kind == 1 else "--changed", "--markdown"])
+    elif picked == 17:
+        kind = pick("Token costs", ["Files", "Directories", "Extensions", "Back"])
+        if kind == 0:
+            cmd_cost()
+        elif kind in (1, 2):
+            cmd_cost(["--group", "dir" if kind == 1 else "ext"])
     if _panel and not _backed_out:
         ask_question("Press Enter to return to the menu.")
     return False
@@ -3215,11 +3242,7 @@ def main():
     if len(sys.argv) > 2 and sys.argv[1] == "security" and sys.argv[2].startswith("--"):
         sys.argv.insert(2, "audit")
     if sys.argv[1:2] == ["context"]:
-        if __package__:
-            from .context_pack import run
-        else:
-            from context_pack import run
-        sys.exit(run(sys.argv[2:]))
+        sys.exit(cmd_context(sys.argv[2:]))
     sub.add_parser("context", help="rank project files for a task")
     # Preserve option order without inventing a positional path for leading flags.
     if sys.argv[1:2] == ["cost"] and not any(x in ("-h", "--help") for x in sys.argv[2:]):

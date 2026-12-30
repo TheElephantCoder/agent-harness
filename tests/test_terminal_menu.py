@@ -71,6 +71,7 @@ def test_settings_click_toggle_and_restore(tmp_path, frontend, columns, legacy):
         os.write(master, report(0, (1, 1)) + report(0, position(home, "Settings"), release=True))
         click(home, "Tools")
         tools = read_until(b"Skills")
+        assert b"Task context" in tools and b"Token costs" in tools
         click(tools, "Skills", offset=10)  # padding belongs to the row
         submenu = read_until("‹ Back".encode())
         click(submenu, "‹ Back")
@@ -126,6 +127,7 @@ def test_plain_menu_accepts_command_name_without_control_sequences(tmp_path, fro
                else [sys.executable, str(root / "src/harness/cli.py")])
     result = subprocess.run([*command, "--plain"], input="quit\n", text=True,
                             cwd=tmp_path, capture_output=True, timeout=5, check=True)
+    assert "Task context" in result.stdout and "Token costs" in result.stdout
     assert "Project status" in result.stdout
     assert "Command name" in result.stdout
     assert "bye." in result.stdout

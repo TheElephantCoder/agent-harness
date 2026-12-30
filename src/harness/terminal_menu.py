@@ -111,7 +111,7 @@ HOME = "What do you want to do?"
 SECTIONS = ("Project", "Tools", "Application")
 SECTION_ACTIONS = (
     ("Project status", "Check setup", "Set up this project", "Map this repo", "Run benchmark", "Optimize this project", "Settings"),
-    ("Skills", "Memory", "Instincts", "Research", "Security", "Adapters"),
+    ("Skills", "Memory", "Task context", "Token costs", "Instincts", "Research", "Security", "Adapters"),
     ("Local models", "Web GUI", "Upgrade", "Quit"),
 )
 
