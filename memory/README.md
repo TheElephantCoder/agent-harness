@@ -1,61 +1,23 @@
-# Memory
+# Project memory
 
-Persistent context so you don't start from zero every session.
+`harness init` creates `MEMORY.md` in the project root from [the project template](../templates/MEMORY.project.md) when missing. The file in this source directory is a note about developing agent-harness. Each tool can choose how to use the project files.
 
-## Layout
+## Saving and finding notes
 
-```
-memory/
-  MEMORY.md        # curated, always loaded, keep under ~8k tokens
-  SOUL.md          # who the agent is
-  USER.md          # who you are
-  AGENTS.md        # also at repo root for tools that expect it there
-  sessions/        # raw logs per session
-  decisions/       # short ADRs
-  tiers/
-    hot.md         # always loaded
-    warm.md        # loaded on keyword
-    cold/          # explicit read only
+```bash
+harness memory show
+harness memory sync "The redirect regression is covered by tests/test_routes.py"
+harness memory search redirect
+harness memory stats
+harness memory backup
 ```
 
-## MEMORY.md
+Sync appends a dated note to the root file. Write the note yourself and leave out secrets. There is no automatic session summary or redaction. Backup copies the active file. Preserve the archive separately if you need its full history.
 
-This is the curated one. Not append only.
+The session-start script prints the first 200 lines of root `MEMORY.md`, falling back to `memory/MEMORY.md` when absent. It then reads up to 100 lines from `memory/tiers/hot.md` if present. Other tiers and decision records are manual conventions. See [adapter behavior](../docs/adapters.md) for tools that need manual setup.
 
-```markdown
-# Memory
+## Retention
 
-## Project
+With `prune-memory` enabled, sync, prune and optimize try to keep the beginning of the file within approximately 2,000 tokens. The first ten lines are protected even when larger. Later lines go to `MEMORY.archive.md`. A new note can go straight to the archive, so search both files with `harness memory search`.
 
-- what this repo is, stack, structure
-
-## Conventions
-
-- code style, commit style
-
-## Decisions
-
-- short ADRs or links to decisions/
-
-## Gotchas
-
-- things that have bitten us before
-
-## People
-
-- preferences
-```
-
-Keep it dense. Run `harness memory prune` now and then.
-
-## SOUL and USER
-
-Short files about the agent and the user. Nothing clever, just helps keep tone consistent.
-
-## Sessions
-
-Per-session raw notes live in `sessions/<date>.md`. Append what matters with `harness memory sync "note"`; `optimize` prunes to budget.
-
-## How fast
-
-Hot tier loads in tens of ms, warm in a couple hundred. Whole hydration is usually under a couple seconds. See `docs/performance.md` for numbers.
+With `archive-rotate` enabled, `harness memory prune` and `harness optimize` keep only the last 500 archive lines. This can discard older entries even with pruning disabled. Sync alone does not rotate. To retain the full archive, run `harness optimizations disable archive-rotate` before pruning or optimizing.

@@ -4,5 +4,5 @@
   "command": "./instincts/pre-tool/guard.sh",
   "timeout": 5000,
   "blocking": true,
-  "description": "Security guard: injection, allowlist, boundaries"
+  "description": "Check tool input for three injection and secret markers"
 }

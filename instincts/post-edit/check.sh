@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Post-edit check: format + typecheck (non-blocking, <5s)
+# Post-edit check: best-effort formatting of tracked working tree changes
 set -euo pipefail
 if command -v npx >/dev/null 2>&1 && [ -f "package.json" ]; then
   # -z/xargs -0: the old substitution joined 20 filenames into ONE argument,

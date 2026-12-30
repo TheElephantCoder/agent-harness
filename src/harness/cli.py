@@ -1186,7 +1186,7 @@ def prune_project_memory():
             if r["before"] <= 2000:
                 print(f"[harness] ok - memory ~{fmt_tok(r['before'])} - under 2k budget, nothing to do")
             else:
-                print(f"[harness] ok - memory ~{fmt_tok(r['before'])} - over budget but kept (recent-notes floor; archive manually)")
+                print(f"[harness] ok - memory ~{fmt_tok(r['before'])} - over budget but kept (first ten lines protected, archive manually)")
         else:
             print(f"[harness] ok - memory ~{fmt_tok(r['before'])} -> ~{fmt_tok(r['after'])}, {r['moved']} lines archived")
             refresh_manifest_sha(cwd, os.path.relpath(mem, cwd))
@@ -1281,6 +1281,9 @@ def strip_fm(text):
     # same fence rule as parse_frontmatter, else a file ending at the
     # closing fence keeps two frontmatter blocks after strip.
     return re.sub(r"^---\r?\n[\s\S]*?\r?\n---(?:\r?\n|$)", "", text, count=1)
+
+def hook_filename(rel):
+    return os.path.basename(os.path.dirname(rel)) + "--" + os.path.basename(rel)
 
 def hook_blurb(root, rel):
     text = read_text(os.path.join(root, rel))
@@ -1458,7 +1461,7 @@ def cmd_init(args=None):
         agents_src = read_text(os.path.join(root, "templates", "AGENTS.project.md"))
         if agents_src is None:
             agents_src = read_text(os.path.join(root, "AGENTS.md"))
-    mem_src = read_text(os.path.join(root, "memory", "MEMORY.md"))
+    mem_src = read_text(os.path.join(root, "templates", "MEMORY.project.md"))
     dests = {}
     if agents_src is not None:
         dests["AGENTS.md"] = agents_src
@@ -1499,9 +1502,9 @@ def cmd_init(args=None):
         elif n == "cline":
             for name, body in bodies.items():
                 put(f"{sp}/{name}.md", f"# {name}\n\n{strip_fm(body)}\n")
-            lines = [f"- `{h}`: {hook_blurb(root, h)}" for h in hooks]
+            lines = [f"- `.harness/hooks/{hook_filename(h)}`: {hook_blurb(root, h)}" for h in hooks]
             put(f"{sp}/00-harness-instincts.md",
-                "# Harness instincts\n\nThis project has no hooks system. Before finishing a task, run these checks yourself:\n\n"
+                "# Harness instincts\n\nThis adapter installs instructions only. Review these project scripts before using them. Guard and plan checks read tool input on stdin.\n\n"
                 + "\n".join(lines) + "\n")
         elif sp.endswith(".md"):
             content = "\n\n---\n\n".join(f"# {name}\n\n{body}" for name, body in bodies.items()) + "\n"
@@ -1519,7 +1522,7 @@ def cmd_init(args=None):
         text = read_text(os.path.join(root, rel))
         if text is None:
             return
-        base = os.path.basename(os.path.dirname(rel)) + "--" + os.path.basename(rel)
+        base = hook_filename(rel)
         put(os.path.join(".harness", "hooks", base), text, True)
         copied.append(base)
     for h in hooks:
@@ -1534,16 +1537,13 @@ def cmd_init(args=None):
             find = next((c for c in copied if c.endswith("session-start--hydrate.sh")), None)
             hj = {}
             if find:
-                hj["SessionStart"] = [entry(find, "*", 15000)]
+                hj["SessionStart"] = [entry(find, "*", 15)]
             find = next((c for c in copied if c.endswith("pre-tool--guard.sh")), None)
             if find:
-                hj["PreToolUse"] = [entry(find, "Bash|Edit|Write", 5000)]
+                hj["PreToolUse"] = [entry(find, "Bash|Edit|Write", 5)]
             find = next((c for c in copied if c.endswith("post-edit--check.sh")), None)
             if find:
-                hj["PostToolUse"] = [entry(find, "Edit|Write", 5000)]
-            find = next((c for c in copied if c.endswith("audit.sh")), None)
-            if find:
-                hj["PreCommit"] = [entry(find, "*", 10000)]
+                hj["PostToolUse"] = [entry(find, "Edit|Write", 5)]
             put(rel, json.dumps({"hooks": hj}, indent=2) + "\n")
         elif rel.replace(os.sep, "/") not in tracked:
             print("[harness] init - .claude/settings.json exists, merge hooks manually (see docs/cli.md)")
@@ -1971,15 +1971,15 @@ def cmd_cost(arg_list=None):
 
 OPTIMIZATIONS = [
     {"name": "slim-agents", "scope": "ram",
-     "desc": "install slim AGENTS.md (~180 tok) instead of full (~490 tok)"},
+     "desc": "use the short AGENTS.md template on init"},
     {"name": "prune-memory", "scope": "ram",
-     "desc": "keep MEMORY.md within the 2k-token budget"},
+     "desc": "prune MEMORY.md toward a 2k-token target"},
     {"name": "map-index", "scope": "ram",
      "desc": "write .harness/MAP.md file index on init"},
     {"name": "fast-hooks", "scope": "cpu",
      "desc": "disable hooks averaging over 2s, measured in optimize"},
     {"name": "archive-rotate", "scope": "disk",
-     "desc": "cap MEMORY.archive.md at 500 lines in optimize"},
+     "desc": "keep the last 500 archive lines on prune or optimize"},
 ]
 
 def default_optimizations():
@@ -3186,8 +3186,8 @@ def main():
     b.add_argument("--json", action="store_true")
 
     c = sub.add_parser("bench")
-    c.add_argument("--harness")
-    c.add_argument("--task")
+    c.add_argument("--harness", help=argparse.SUPPRESS)
+    c.add_argument("--task", help=argparse.SUPPRESS)
     c.add_argument("--compare", action="store_true")
     c.add_argument("--quick", action="store_true")
 

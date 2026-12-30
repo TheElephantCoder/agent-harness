@@ -977,3 +977,31 @@ def test_optimization_listing_rejects_config_pipe(harness, tmp_path):
     os.mkfifo(config)
     assert ".harness/config.json" in harness("optimizations", "list", status=1)
     assert config.is_fifo()
+
+
+def test_session_hook_reads_synced_project_notes(harness, tmp_path):
+    root = Path(__file__).resolve().parents[1]
+    harness("init", "--harness", "claude")
+    memory = tmp_path / "MEMORY.md"
+    assert memory.read_bytes() == (root / "templates/MEMORY.project.md").read_bytes()
+    harness("memory", "sync", "Reproduce with the route fixture")
+    harness("doctor", "--strict")
+    legacy = tmp_path / "memory/MEMORY.md"
+    legacy.parent.mkdir()
+    legacy.write_text("old project notes\n")
+    hot = tmp_path / "memory/tiers/hot.md"
+    hot.parent.mkdir()
+    hot.write_text("current topic\n" * 101)
+
+    def hydrate():
+        script = tmp_path / ".harness/hooks/session-start--hydrate.sh"
+        return subprocess.check_output(["bash", script], cwd=hot.parent, text=True, timeout=5)
+
+    output = hydrate()
+    assert "Reproduce with the route fixture" in output
+    assert "old project notes" not in output
+    assert output.count("current topic") == 100
+    memory.write_text("line\n" * 10000)
+    assert hydrate().splitlines().count("line") == 200
+    memory.unlink()
+    assert "old project notes" in hydrate()

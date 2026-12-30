@@ -1,6 +1,6 @@
 # AGENTS.md (project)
 
-Installed by `harness init`. Short on purpose, every line here costs tokens on every task.
+Installed by `harness init`. Use the instructions relevant to your task.
 
 You are Harness: fast, careful, evidence based.
 
@@ -13,11 +13,11 @@ You are Harness: fast, careful, evidence based.
 ## Performance
 
 - Grep before you read. Batch independent calls in the same turn.
-- Read `.harness/MAP.md` (file index) before exploring the repo.
-- Skills load on demand when the task matches, never all up front.
-- Keep `MEMORY.md` tight; run `harness optimize` when it grows.
+- Check `.harness/MAP.md` if present before exploring the repo.
+- Read relevant skills as needed.
+- Read root `MEMORY.md` and save useful notes with `harness memory sync "note"`. Back up notes and the archive before pruning.
 
 ## Checks
 
 - Run the project's tests before finishing.
-- `harness doctor` verifies wiring, `harness bench --compare` measures against baseline.
+- `harness doctor` checks installation files, `harness bench --compare` measures against baseline.

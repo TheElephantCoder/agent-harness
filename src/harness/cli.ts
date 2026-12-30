@@ -1444,6 +1444,10 @@ export function stripFm(text: string): string {
   return text.replace(FRONTMATTER, "");
 }
 
+function hookFilename(rel: string): string {
+  return `${path.basename(path.dirname(rel))}--${path.basename(rel)}`;
+}
+
 // first "# comment" line of a hook script (shebang excluded by the space).
 function hookBlurb(root: string, rel: string): string {
   const text = readText(path.join(root, rel));
@@ -1665,7 +1669,7 @@ function cmdInit(flags: string[]): boolean {
       ? readText(path.join(root, "AGENTS.md"))
       : (readText(path.join(root, "templates", "AGENTS.project.md")) ??
         readText(path.join(root, "AGENTS.md")));
-  const memSrc = readText(path.join(root, "memory", "MEMORY.md"));
+  const memSrc = readText(path.join(root, "templates", "MEMORY.project.md"));
   const dests = new Map<string, string>();
   if (agentsSrc !== null) dests.set("AGENTS.md", agentsSrc);
   if (memSrc !== null) dests.set("MEMORY.md", memSrc);
@@ -1721,10 +1725,10 @@ function cmdInit(flags: string[]): boolean {
       for (const [name, body] of bodies) {
         put(`${sp}/${name}.md`, `# ${name}\n\n${stripFm(body)}\n`);
       }
-      const lines = hooks.map((h) => `- \`${h}\`: ${hookBlurb(root, h)}`);
+      const lines = hooks.map((h) => `- \`.harness/hooks/${hookFilename(h)}\`: ${hookBlurb(root, h)}`);
       put(
         `${sp}/00-harness-instincts.md`,
-        `# Harness instincts\n\nThis project has no hooks system. Before finishing a task, run these checks yourself:\n\n${lines.join("\n")}\n`,
+        `# Harness instincts\n\nThis adapter installs instructions only. Review these project scripts before using them. Guard and plan checks read tool input on stdin.\n\n${lines.join("\n")}\n`,
       );
     } else if (sp.endsWith(".md")) {
       const content =
@@ -1753,7 +1757,7 @@ function cmdInit(flags: string[]): boolean {
   const copyHook = (rel: string) => {
     const text = readText(path.join(root, rel));
     if (text === null) return;
-    const base = `${path.basename(path.dirname(rel))}--${path.basename(rel)}`;
+    const base = hookFilename(rel);
     put(`.harness/hooks/${base}`, text, true);
     copied.push(base);
   };
@@ -2790,7 +2794,7 @@ function pruneProjectMemory(): boolean {
       console.log(
         r.before <= 2000
           ? `[harness] ok - memory ~${fmtTok(r.before)} - under 2k budget, nothing to do`
-          : `[harness] ok - memory ~${fmtTok(r.before)} - over budget but kept (recent-notes floor; archive manually)`,
+          : `[harness] ok - memory ~${fmtTok(r.before)} - over budget but kept (first ten lines protected, archive manually)`,
       );
     } else {
       console.log(
@@ -3865,12 +3869,12 @@ const OPTIMIZATIONS: Optimization[] = [
   {
     name: "slim-agents",
     scope: "ram",
-    desc: "install slim AGENTS.md (~180 tok) instead of full (~490 tok)",
+    desc: "use the short AGENTS.md template on init",
   },
   {
     name: "prune-memory",
     scope: "ram",
-    desc: "keep MEMORY.md within the 2k-token budget",
+    desc: "prune MEMORY.md toward a 2k-token target",
   },
   {
     name: "map-index",
@@ -3885,7 +3889,7 @@ const OPTIMIZATIONS: Optimization[] = [
   {
     name: "archive-rotate",
     scope: "disk",
-    desc: "cap MEMORY.archive.md at 500 lines in optimize",
+    desc: "keep the last 500 archive lines on prune or optimize",
   },
 ];
 

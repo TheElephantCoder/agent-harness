@@ -4,5 +4,5 @@
   "command": "./instincts/post-edit/check.sh",
   "timeout": 5000,
   "blocking": false,
-  "description": "Post-edit: format + typecheck (batched)"
+  "description": "Try Prettier on unstaged tracked changes in projects with package.json"
 }

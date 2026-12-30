@@ -1,55 +1,14 @@
-# Instincts
+# Hook scripts
 
-Hooks that run on their own. No prompting needed.
+An instinct is a Bash script under `instincts/<name>/`. The CLI copies scripts to `.harness/hooks/<name>--<script>.sh`. The [adapter](../docs/adapters.md) determines which scripts run automatically. The CLI generates tool settings directly. The source `hook.json` descriptions use milliseconds, while the generated JSON examples in the [CLI guide](../docs/cli.md#claude-settings-merge) use seconds.
 
-Think of them as muscle memory for the agent.
+| Script | Behavior |
+| --- | --- |
+| `session-start/hydrate.sh` | Prints the beginning of project memory and optional hot notes. |
+| `pre-tool/guard.sh` | Checks standard input for three markers and exits 2 on a match. Blocking depends on the host. |
+| `post-edit/check.sh` | With npx and package.json, tries Prettier 3.3.3 on unstaged tracked changes. This can download Prettier and rewrite files. No type check runs. |
+| `research-first/enforce.sh` | Optional check for more than two file path matches in a single input. Any visible entry in `research/plans/` satisfies it. Generated configurations leave this script unregistered. |
 
-| Instinct         | When                   | What it does                    |
-| ---------------- | ---------------------- | ------------------------------- |
-| `session-start`  | session starts         | loads `MEMORY.md` + hot tier    |
-| `session-end`    | session ends           | distills notes into `MEMORY.md` |
-| `pre-tool`       | before bash/edit/write | checks allowlists and injection |
-| `post-edit`      | after edit/write       | format + typecheck              |
-| `pre-commit`     | git commit             | secret scan + quick test gate   |
-| `research-first` | before multi-file edit | blocks until plan exists        |
+Run `harness instinct list` to inspect the installation. `harness instinct test guard` runs matching scripts with empty input. A successful test says nothing about whether your editor sends input to the script.
 
-Each one is a `hook.json` and a shell script:
-
-```
-instincts/
-  session-start/
-    hook.json
-    hydrate.sh
-  pre-tool/
-    hook.json
-    guard.sh
-```
-
-`harness init` translates those `hook.json` files to whatever your harness needs:
-
-- Claude Code -> `.claude/settings.json`
-- Opencode -> `opencode.json`
-- Codex -> `.codex/hooks.json`
-- Cursor -> `.cursor/hooks.json`
-
-You just edit `instincts/` and run `harness doctor --fix`.
-
-Make a new one:
-
-```bash
-harness instinct create my-instinct --event post-edit
-```
-
-Example `hook.json`:
-
-```json
-{
-  "event": "PostToolUse",
-  "matcher": "Edit|Write",
-  "command": "./instincts/post-edit/check.sh",
-  "timeout": 5000,
-  "blocking": false
-}
-```
-
-Try to keep hooks fast. I track overhead with `harness bench --task hooks`. Aim for p99 under 100ms, blocking ones under 500ms or they feel laggy.
+Enable and disable change executable permissions on installed scripts. Review the project copies and host settings separately. An explicit Bash invocation can run a readable script without its executable bit.

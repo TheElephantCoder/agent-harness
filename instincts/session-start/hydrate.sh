@@ -1,8 +1,16 @@
 #!/usr/bin/env bash
-# Hydrate memory at session start: budget <15s
+# Read the project notes written by harness memory sync.
 set -euo pipefail
 ROOT="$(cd "$(dirname "$0")/../.." && pwd)"
 echo "[harness:session-start] Hydrating memory..."
-cat "$ROOT/memory/MEMORY.md" 2>/dev/null | head -n 200 || echo "[harness] no MEMORY.md yet"
-cat "$ROOT/memory/tiers/hot.md" 2>/dev/null | head -n 100 || true
-echo "[harness:session-start] done in <2s"
+if [ -f "$ROOT/MEMORY.md" ]; then
+  head -n 200 "$ROOT/MEMORY.md"
+elif [ -f "$ROOT/memory/MEMORY.md" ]; then
+  head -n 200 "$ROOT/memory/MEMORY.md"
+else
+  echo "[harness] no MEMORY.md yet"
+fi
+if [ -f "$ROOT/memory/tiers/hot.md" ]; then
+  head -n 100 "$ROOT/memory/tiers/hot.md"
+fi
+echo "[harness:session-start] done"
