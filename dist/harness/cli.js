@@ -4227,11 +4227,20 @@ async function runCommand(cmd, flags) {
                 return true;
             }
             if (flags[0] === "backup") {
-                const memFile = path.join(process.cwd(), "MEMORY.md");
+                if (flags.length > 1 && (flags.length !== 2 || flags[1] !== "--archive")) {
+                    console.log("usage: harness memory backup [--archive]");
+                    return false;
+                }
+                const source = flags[1] === "--archive" ? "MEMORY.archive" : "MEMORY";
+                const memFile = path.join(process.cwd(), source + ".md");
+                if (!fs.lstatSync(memFile, { throwIfNoEntry: false })?.isFile()) {
+                    console.log(`[harness] memory - no regular ${source}.md here`);
+                    return false;
+                }
                 const stamp = new Date().toISOString().slice(0, 10);
                 for (let number = 1;; number++) {
                     const suffix = number === 1 ? "" : `-${number}`;
-                    const name = `MEMORY.backup.${stamp}${suffix}.md`;
+                    const name = `${source}.backup.${stamp}${suffix}.md`;
                     try {
                         fs.copyFileSync(memFile, path.join(process.cwd(), name), fs.constants.COPYFILE_EXCL);
                     }
@@ -4240,7 +4249,7 @@ async function runCommand(cmd, flags) {
                         if (code === "EEXIST")
                             continue;
                         console.log(code === "ENOENT"
-                            ? "[harness] memory - no MEMORY.md here (run harness init)"
+                            ? `[harness] memory - no ${source}.md here`
                             : "[harness] FAIL - memory: could not write backup");
                         return false;
                     }

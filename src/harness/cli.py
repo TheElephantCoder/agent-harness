@@ -2950,8 +2950,12 @@ def cmd_memory_search(term):
         print(f"[harness] memory - no hits for \"{(term or '').strip()}\"")
     return True
 
-def cmd_memory_backup():
-    mem_file = os.path.join(os.getcwd(), "MEMORY.md")
+def cmd_memory_backup(archive=False):
+    base = "MEMORY.archive" if archive else "MEMORY"
+    mem_file = os.path.join(os.getcwd(), base + ".md")
+    if os.path.islink(mem_file) or not os.path.isfile(mem_file):
+        print(f"[harness] memory - no regular {base}.md here")
+        return False
     stamp = time.strftime("%Y-%m-%d", time.gmtime())
     try:
         with open(mem_file, "rb") as source:
@@ -2959,7 +2963,7 @@ def cmd_memory_backup():
             number = 1
             while True:
                 suffix = "" if number == 1 else f"-{number}"
-                dest = os.path.join(os.getcwd(), f"MEMORY.backup.{stamp}{suffix}.md")
+                dest = os.path.join(os.getcwd(), f"{base}.backup.{stamp}{suffix}.md")
                 try:
                     fd = os.open(dest, os.O_WRONLY | os.O_CREAT | os.O_EXCL | getattr(os, "O_BINARY", 0), mode)
                     break
@@ -3416,7 +3420,10 @@ def main():
             sys.exit(1)
         return
     if args.cmd == "memory" and args.args[:1] == ["backup"]:
-        if not cmd_memory_backup():
+        if args.args[1:] not in ([], ["--archive"]):
+            print("usage: harness memory backup [--archive]")
+            sys.exit(1)
+        if not cmd_memory_backup(args.args[1:] == ["--archive"]):
             sys.exit(1)
         return
     if args.cmd == "instinct" and (not args.args or args.args[:1] == ["list"]):

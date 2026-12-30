@@ -30,3 +30,5 @@ MEMORY.md
 .opencode/
 .kiro/
 MEMORY.archive.md
+MEMORY.backup.*.md
+MEMORY.archive.backup.*.md

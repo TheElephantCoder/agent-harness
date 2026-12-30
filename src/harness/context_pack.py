@@ -23,7 +23,7 @@ def allowed(path):
     parts = path.split("/")
     name = parts[-1].casefold()
     return (path.isprintable() and all(p and not p.startswith(".") and p not in SKIP for p in parts)
-            and name not in PRIVATE and not name.startswith("memory.backup.")
+            and name not in PRIVATE and not name.startswith(("memory.backup.", "memory.archive.backup."))
             and not name.endswith((".pem", ".key", ".p12", ".pfx", ".env")))
 
 

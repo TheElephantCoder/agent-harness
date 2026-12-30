@@ -1122,3 +1122,17 @@ def test_memory_stats_report(harness, tmp_path):
     assert "3 lines, 2 sections" in harness("memory", "stats")
     (tmp_path / "MEMORY.md").write_bytes(b"\xff")
     assert "error" in json.loads(harness("memory", "stats", "--json", status=1))
+
+
+def test_backup_archive_is_explicit_and_never_follows_links(harness, tmp_path):
+    archive = tmp_path / "MEMORY.archive.md"
+    archive.write_bytes(b"old notes\r\n")
+    harness("memory", "backup", "--archive")
+    harness("memory", "backup", "--archive")
+    backups = list(tmp_path.glob("MEMORY.archive.backup.*.md"))
+    assert len(backups) == 2 and all(p.read_bytes() == archive.read_bytes() for p in backups)
+    archive.unlink()
+    archive.symlink_to(backups[0])
+    harness("memory", "backup", "--archive", status=1)
+    harness("memory", "backup", "--archiv", status=1)
+    assert len(list(tmp_path.glob("MEMORY.archive.backup.*.md"))) == 2

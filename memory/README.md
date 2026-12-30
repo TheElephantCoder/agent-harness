@@ -12,7 +12,7 @@ harness memory stats
 harness memory backup
 ```
 
-Sync appends a dated note to the root file. Write the note yourself and leave out secrets. There is no automatic session summary or redaction. Backup copies the active file. Preserve the archive separately if you need its full history.
+Sync appends a dated note to the root file. Write the note yourself and leave out secrets. There is no automatic session summary or redaction. Backup copies the active file. Run `harness memory backup --archive` to copy the archive separately. Backups have dated names and a numeric suffix for repeat runs. Keep both backup patterns out of version control.
 
 The session-start script prints the first 200 lines of root `MEMORY.md`, falling back to `memory/MEMORY.md` when absent. It then reads up to 100 lines from `memory/tiers/hot.md` if present. Other tiers and decision records are manual conventions. See [adapter behavior](../docs/adapters.md) for tools that need manual setup.
 
