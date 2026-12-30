@@ -10,6 +10,7 @@ harness bench [--compare] [--quick]
 harness optimize
 harness optimizations [enable|disable] [name|all]
 harness map
+harness context <query> [options]
 harness cost [path] [--all] [--json] [--budget N] [--group dir|ext]
 harness skill <list|search|info|add|remove|verify|lint|update> ...
 harness memory <show|prune|sync|edit|stats|search|backup> [note]
@@ -115,6 +116,10 @@ See [memory retention](../memory/README.md) before pruning.
 ## map
 
 `harness map` writes `.harness/MAP.md` from the current directory. It indexes up to 200 eligible source files and includes selected symbols. Hidden paths, vendor directories and symlinks are excluded. Regenerate after moving files. Keep hand-written notes outside the generated map.
+
+## context
+
+Use `harness context "redirect loop"` to find tracked source files. See [task context](context.md) or `harness context --help` for options.
 
 ## cost
 

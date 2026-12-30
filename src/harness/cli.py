@@ -3214,6 +3214,13 @@ def main():
     # flag before dispatch gets a say, so normalize it to `security audit`.
     if len(sys.argv) > 2 and sys.argv[1] == "security" and sys.argv[2].startswith("--"):
         sys.argv.insert(2, "audit")
+    if sys.argv[1:2] == ["context"]:
+        if __package__:
+            from .context_pack import run
+        else:
+            from context_pack import run
+        sys.exit(run(sys.argv[2:]))
+    sub.add_parser("context", help="rank project files for a task")
     # Preserve option order without inventing a positional path for leading flags.
     if sys.argv[1:2] == ["cost"] and not any(x in ("-h", "--help") for x in sys.argv[2:]):
         sys.exit(0 if cmd_cost(sys.argv[2:]) else 1)

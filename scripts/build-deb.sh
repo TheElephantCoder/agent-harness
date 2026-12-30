@@ -72,9 +72,9 @@ cp -r dist/harness "$STAGE/usr/lib/agent-harness/dist/"
 cp -r skills instincts memory security research adapters templates "$STAGE/usr/lib/agent-harness/"
 cp AGENTS.md README.md LICENSE "$STAGE/usr/lib/agent-harness/"
 cp package.json "$STAGE/usr/lib/agent-harness/"
-# python shim for pip users (optional, but keep for parity)
+# Shared context and terminal helpers are needed by the Node entry point.
 mkdir -p "$STAGE/usr/lib/agent-harness/src/harness"
-cp src/harness/cli.py "$STAGE/usr/lib/agent-harness/src/harness/" 2>/dev/null || true
+cp src/harness/*.py "$STAGE/usr/lib/agent-harness/src/harness/"
 
 # wrapper in /usr/bin that calls node on the compiled JS
 cat > "$STAGE/usr/bin/harness" <<WRAPPER

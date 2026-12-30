@@ -35,6 +35,7 @@ type Command =
   | "adapter"
   | "map"
   | "cost"
+  | "context"
   | "gui"
   | "help"
   | "version";
@@ -94,6 +95,7 @@ usage: harness <command> [options]
   optimize                                       prune memory, repair, report savings
   optimizations [enable|disable] [name|all]      list, toggle optimizations
   map                                            index repo to .harness/MAP.md
+  context <query> [options]                      rank project files for a task (context --help)
   cost [path] [--all] [--json] [--budget N] [--group dir|ext]                            token estimate per file vs load budgets
   skill <list|search|info|add|remove|verify|lint|update> ... list, search, show, fetch, check, refresh skills
   memory <show|prune|sync|edit|stats|search|backup> [note] show, prune, append, edit, inspect MEMORY.md
@@ -4086,6 +4088,18 @@ function cmdOptimizations(args: string[]): boolean {
 }
 
 async function runCommand(cmd: string, flags: string[]): Promise<boolean> {
+  if (cmd === "context") {
+    if (guiMode) {
+      console.log("[harness] context runs in the terminal only");
+      return false;
+    }
+    const root = selfRoot();
+    if (!root) return false;
+    const helper = path.join(root, "src", "harness", "context_pack.py");
+    const result = spawnSync("python3", ["-I", helper, ...flags], { stdio: "inherit" });
+    if (result.error) console.error("[harness] context requires Python 3.9+");
+    return result.status === 0;
+  }
   const all = [cmd, ...flags];
 
   if (

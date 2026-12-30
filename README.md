@@ -18,6 +18,7 @@ harness map
 ```
 
 - **Project memory** keeps notes in `MEMORY.md`. Pruning moves overflow into `MEMORY.archive.md` with a target of about 2,000 tokens.
+- **[Task context](docs/context.md)** ranks tracked project files for a query. Try `harness context redirect loop`.
 - **Repository map** lists directories and key files in `.harness/MAP.md`. Refresh it when the layout changes.
 - **Skills and hooks** package recurring instructions and checks for [supported tools](#works-with). Run `harness skill list` to inspect the available skills.
 - **Research** keeps findings and plans under `research/` so the next session can check existing work before editing.
@@ -95,6 +96,7 @@ harness bench [--compare] [--quick]
 harness optimize
 harness optimizations [enable|disable] [name|all]
 harness map
+harness context <query> [options]
 harness cost [path] [--all] [--json] [--budget N] [--group dir|ext]
 harness skill <list|search|info|add|remove|verify|lint|update> ...
 harness memory <show|prune|sync|edit|stats|search|backup> [note]
