@@ -1108,3 +1108,17 @@ def test_prune_preview_matches_rotation_without_writes(harness, tmp_path, traili
     harness("optimizations", "disable", "archive-rotate")
     archive.write_text("a\n" * 510)
     assert "0 archive lines to drop" in harness("memory", "prune", "--dry-run")
+
+
+def test_memory_stats_report(harness, tmp_path):
+    harness("init")
+    (tmp_path / "MEMORY.md").write_bytes("# A\r\n## B\n#tag\n".encode())
+    (tmp_path / "MEMORY.archive.md").write_bytes(b"")
+    harness("optimizations", "disable", "archive-rotate")
+    data = json.loads(harness("memory", "stats", "--json"))
+    assert data == {"active": {"tokens": 4, "lines": 3, "sections": 2},
+                    "archive": {"tokens": 0, "lines": 0, "sections": 0},
+                    "prune": True, "rotate": False}
+    assert "3 lines, 2 sections" in harness("memory", "stats")
+    (tmp_path / "MEMORY.md").write_bytes(b"\xff")
+    assert "error" in json.loads(harness("memory", "stats", "--json", status=1))

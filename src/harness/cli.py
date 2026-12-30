@@ -2905,19 +2905,32 @@ def cmd_memory_show():
         print(text)
     return True
 
-def cmd_memory_stats():
-    mem_file = os.path.join(os.getcwd(), "MEMORY.md")
-    text = read_text(mem_file)
-    if text is None:
-        print("[harness] memory - no MEMORY.md here (run harness init)")
+def cmd_memory_stats(as_json=False):
+    active = read_utf8_text("MEMORY.md")
+    archive = read_utf8_text("MEMORY.archive.md")
+    if active is None or (archive is None and os.path.exists("MEMORY.archive.md")):
+        error = "missing or unreadable memory file"
+        print(json.dumps({"error": error}) if as_json else f"[harness] memory - {error}")
         return False
-    lines = text.split("\n")
-    sections = sum(1 for l in lines if l.startswith("#"))
-    print(f"  MEMORY.md ~{fmt_tok(est_tokens(text))} tokens, {len(lines)} lines, {sections} sections")
-    arch = read_text(os.path.join(os.getcwd(), "MEMORY.archive.md"))
-    if arch is not None:
-        print(f"  MEMORY.archive.md ~{fmt_tok(est_tokens(arch))} tokens, {len(arch.split(chr(10)))} lines")
+
+    def metrics(text):
+        return {"tokens": est_tokens(text),
+                "lines": text.count("\n") + int(bool(text) and not text.endswith("\n")),
+                "sections": len(re.findall(r"^#{1,6}[ \t]", text, re.M))}
+
+    opts = read_optimizations(os.getcwd())
+    current = metrics(active)
+    history = metrics(archive) if archive is not None else None
+    if as_json:
+        print(json.dumps({"active": current, "archive": history,
+                          "prune": opts.get("prune-memory") is not False,
+                          "rotate": opts.get("archive-rotate") is not False}))
+    else:
+        print(f"  MEMORY.md ~{fmt_tok(current['tokens'])} tokens, {current['lines']} lines, {current['sections']} sections")
+        if history:
+            print(f"  MEMORY.archive.md ~{fmt_tok(history['tokens'])} tokens, {history['lines']} lines")
     return True
+
 
 def cmd_memory_search(term):
     q = (term or "").strip().lower()
@@ -3392,7 +3405,10 @@ def main():
             sys.exit(1)
         return
     if args.cmd == "memory" and args.args[:1] == ["stats"]:
-        if not cmd_memory_stats():
+        if args.args[1:] not in ([], ["--json"]):
+            print("usage: harness memory stats [--json]")
+            sys.exit(1)
+        if not cmd_memory_stats(args.args[1:] == ["--json"]):
             sys.exit(1)
         return
     if args.cmd == "memory" and args.args[:1] == ["search"]:

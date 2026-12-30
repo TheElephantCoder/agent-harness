@@ -4172,19 +4172,33 @@ async function runCommand(cmd, flags) {
                 return cmdMemorySync(note);
             }
             if (flags[0] === "stats") {
-                const memFile = path.join(process.cwd(), "MEMORY.md");
-                const text = readText(memFile);
-                if (text === null) {
-                    console.log("[harness] memory - no MEMORY.md here (run harness init)");
+                const json = flags[1] === "--json";
+                if (flags.length > (json ? 2 : 1)) {
+                    console.log("usage: harness memory stats [--json]");
                     return false;
                 }
-                const lines = text.split("\n");
-                const sections = lines.filter((l) => l.startsWith("#")).length;
-                console.log(`  MEMORY.md ~${fmtTok(estTokens(text))} tokens, ${lines.length} lines, ${sections} sections`);
-                const archFile = path.join(process.cwd(), "MEMORY.archive.md");
-                const arch = readText(archFile);
-                if (arch !== null) {
-                    console.log(`  MEMORY.archive.md ~${fmtTok(estTokens(arch))} tokens, ${arch.split("\n").length} lines`);
+                const active = readUtf8Text("MEMORY.md");
+                const archive = readUtf8Text("MEMORY.archive.md");
+                if (active === null || (archive === null && fs.existsSync("MEMORY.archive.md"))) {
+                    const error = "missing or unreadable memory file";
+                    console.log(json ? JSON.stringify({ error }) : `[harness] memory - ${error}`);
+                    return false;
+                }
+                const metrics = (text) => ({
+                    tokens: estTokens(text),
+                    lines: text.split("\n").length - Number(!text || text.endsWith("\n")),
+                    sections: text.split("\n").filter((line) => /^#{1,6}[ \t]/.test(line)).length,
+                });
+                const opts = readOptimizations(process.cwd());
+                const report = { active: metrics(active), archive: archive === null ? null : metrics(archive),
+                    prune: opts["prune-memory"] !== false, rotate: opts["archive-rotate"] !== false };
+                if (json)
+                    console.log(JSON.stringify(report));
+                else {
+                    const { tokens, lines, sections } = report.active;
+                    console.log(`  MEMORY.md ~${fmtTok(tokens)} tokens, ${lines} lines, ${sections} sections`);
+                    if (report.archive)
+                        console.log(`  MEMORY.archive.md ~${fmtTok(report.archive.tokens)} tokens, ${report.archive.lines} lines`);
                 }
                 return true;
             }
