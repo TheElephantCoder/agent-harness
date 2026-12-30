@@ -1153,13 +1153,10 @@ def read_utf8_text(path, *, newline=None):
     except UnicodeDecodeError:
         return None
 
-def prune_file(abs_path, budget):
-    text = read_utf8_text(abs_path)
-    if text is None:
-        return None
+def plan_prune(text, budget):
     before = est_tokens(text)
     if before <= budget:
-        return {"before": before, "after": before, "moved": 0}
+        return text, []
     lines = text.split("\n")
     kept = []
     max_characters = budget * CHARS_PER_TOKEN
@@ -1171,18 +1168,47 @@ def prune_file(abs_path, budget):
         kept.append(line)
     rest = lines[len(kept):]
     if not rest or rest == [""]:
-        return {"before": before, "after": before, "moved": 0}
-    base, ext = os.path.splitext(abs_path)
-    archive = base + ".archive.md"
+        return text, []
+    return "\n".join(kept), rest
+
+
+def archive_entry(rest):
     stamp = time.strftime("%Y-%m-%d", time.gmtime())
-    try:
-        with open(archive, "a", encoding="utf-8") as f:
-            f.write(f"\n## pruned {stamp}\n\n" + "\n".join(rest) + "\n")
-        with open(abs_path, "w", encoding="utf-8") as f:
-            f.write("\n".join(kept))
-    except OSError:
+    return f"\n## pruned {stamp}\n\n" + "\n".join(rest) + "\n" if rest else ""
+
+
+def prune_file(abs_path, budget):
+    text = read_utf8_text(abs_path)
+    if text is None:
         return None
-    return {"before": before, "after": est_tokens("\n".join(kept)), "moved": len(rest)}
+    kept, rest = plan_prune(text, budget)
+    if rest:
+        archive = os.path.splitext(abs_path)[0] + ".archive.md"
+        try:
+            with open(archive, "a", encoding="utf-8") as f:
+                f.write(archive_entry(rest))
+            with open(abs_path, "w", encoding="utf-8") as f:
+                f.write(kept)
+        except OSError:
+            return None
+    return {"before": est_tokens(text), "after": est_tokens(kept), "moved": len(rest)}
+
+
+def preview_prune(mem, opts):
+    text = read_utf8_text(mem)
+    archive = os.path.splitext(mem)[0] + ".archive.md"
+    prior = read_utf8_text(archive) if os.path.exists(archive) else ""
+    if text is None or prior is None:
+        print("[harness] cannot preview unreadable memory or archive")
+        return False
+    kept, rest = (text, []) if opts.get("prune-memory") is False else plan_prune(text, 2000)
+    projected = prior + archive_entry(rest)
+    lines = projected.count("\n") + int(bool(projected) and not projected.endswith("\n"))
+    dropped = 0 if opts.get("archive-rotate") is False else max(0, lines - 500)
+    print(f"[harness] preview - ~{est_tokens(text)} -> ~{est_tokens(kept)} tokens, "
+          f"{len(rest)} line{'s' if len(rest) != 1 else ''} to archive, {dropped} archive lines to drop")
+    return True
+
 
 def cmd_memory_prune():
     """prune MEMORY.md + rotate its archive, nothing else. optimize layers
@@ -1190,7 +1216,7 @@ def cmd_memory_prune():
     return with_memory_lock("prune", prune_project_memory)
 
 
-def prune_project_memory():
+def prune_project_memory(preview=False):
     cwd = os.getcwd()
     opts = read_optimizations(cwd)
     mem = next((os.path.join(cwd, f) for f in ["MEMORY.md", os.path.join(".kiro", "MEMORY.md")]
@@ -1198,6 +1224,8 @@ def prune_project_memory():
     if not mem:
         print("[harness] optimize - no MEMORY.md here (run harness init)")
         return True
+    if preview:
+        return preview_prune(mem, opts)
     if opts.get("prune-memory", True) is False:
         text = read_utf8_text(mem)
         if text is None:
@@ -3347,6 +3375,11 @@ def main():
         cmd_memory_show()
         return
     if args.cmd == "memory" and args.args[:1] == ["prune"]:
+        if args.args[1:] == ["--dry-run"]:
+            sys.exit(0 if prune_project_memory(preview=True) else 1)
+        if args.args[1:]:
+            print("usage: harness memory prune [--dry-run]")
+            sys.exit(1)
         if not cmd_memory_prune():
             sys.exit(1)
         return

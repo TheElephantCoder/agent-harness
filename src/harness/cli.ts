@@ -2740,15 +2740,9 @@ function readUtf8Text(file: string): string | null {
   }
 }
 
-// prune a markdown file to a token budget, archiving overflow. no data loss.
-export function pruneFile(
-  abs: string,
-  budget: number,
-): { before: number; after: number; moved: number } | null {
-  const text = readUtf8Text(abs);
-  if (text === null) return null;
+function planPrune(text: string, budget: number): { kept: string; rest: string[] } {
   const before = estTokens(text);
-  if (before <= budget) return { before, after: before, moved: 0 };
+  if (before <= budget) return { kept: text, rest: [] };
   const lines = text.split("\n");
   const kept: string[] = [];
   const maxCharacters = budget * CHARS_PER_TOKEN;
@@ -2760,20 +2754,50 @@ export function pruneFile(
   }
   const rest = lines.slice(kept.length);
   if (rest.length === 0 || (rest.length === 1 && rest[0] === "")) {
-    return { before, after: before, moved: 0 };
+    return { kept: text, rest: [] };
   }
-  const archive = path.join(
-    path.dirname(abs),
-    `${path.basename(abs, path.extname(abs))}.archive.md`,
-  );
+  return { kept: kept.join("\n"), rest };
+}
+
+function archiveEntry(rest: string[]): string {
   const stamp = new Date().toISOString().slice(0, 10);
-  try {
-    fs.appendFileSync(archive, `\n## pruned ${stamp}\n\n${rest.join("\n")}\n`);
-    fs.writeFileSync(abs, kept.join("\n"));
-  } catch {
-    return null;
+  return rest.length ? `\n## pruned ${stamp}\n\n${rest.join("\n")}\n` : "";
+}
+
+export function pruneFile(
+  abs: string,
+  budget: number,
+): { before: number; after: number; moved: number } | null {
+  const text = readUtf8Text(abs);
+  if (text === null) return null;
+  const { kept, rest } = planPrune(text, budget);
+  if (rest.length) {
+    const archive = abs.slice(0, -path.extname(abs).length) + ".archive.md";
+    try {
+      fs.appendFileSync(archive, archiveEntry(rest));
+      fs.writeFileSync(abs, kept);
+    } catch {
+      return null;
+    }
   }
-  return { before, after: estTokens(kept.join("\n")), moved: rest.length };
+  return { before: estTokens(text), after: estTokens(kept), moved: rest.length };
+}
+
+function previewPrune(mem: string): boolean {
+  const opts = readOptimizations(process.cwd());
+  const text = readUtf8Text(mem);
+  const archive = mem.slice(0, -path.extname(mem).length) + ".archive.md";
+  const prior = fs.existsSync(archive) ? readUtf8Text(archive) : "";
+  if (text === null || prior === null) {
+    console.log("[harness] cannot preview unreadable memory or archive");
+    return false;
+  }
+  const { kept, rest } = opts["prune-memory"] === false ? { kept: text, rest: [] } : planPrune(text, 2000);
+  const projected = prior + archiveEntry(rest);
+  const lines = projected.split("\n").length - Number(projected.endsWith("\n") || !projected);
+  const dropped = opts["archive-rotate"] === false ? 0 : Math.max(0, lines - 500);
+  console.log(`[harness] preview - ~${estTokens(text)} -> ~${estTokens(kept)} tokens, ${rest.length} line${rest.length === 1 ? "" : "s"} to archive, ${dropped} archive lines to drop`);
+  return true;
 }
 
 // memory prune = prune MEMORY.md + rotate its archive, nothing else.
@@ -2783,7 +2807,7 @@ function cmdMemoryPrune(): boolean {
   return withMemoryLock("prune", pruneProjectMemory);
 }
 
-function pruneProjectMemory(): boolean {
+function pruneProjectMemory(preview = false): boolean {
   const cwd = process.cwd();
   const opts = readOptimizations(cwd);
   const mem = ["MEMORY.md", path.join(".kiro", "MEMORY.md")]
@@ -2793,6 +2817,7 @@ function pruneProjectMemory(): boolean {
     console.log("[harness] optimize - no MEMORY.md here (run harness init)");
     return true;
   }
+  if (preview) return previewPrune(mem);
   if (opts["prune-memory"] === false) {
     const text = readUtf8Text(mem);
     if (text === null) {
@@ -4406,6 +4431,11 @@ async function runCommand(cmd: string, flags: string[]): Promise<boolean> {
         return true;
       }
       if (flags[0] === "prune") {
+        if (flags.length === 2 && flags[1] === "--dry-run") return pruneProjectMemory(true);
+        if (flags.length > 1) {
+          console.log("usage: harness memory prune [--dry-run]");
+          return false;
+        }
         return cmdMemoryPrune();
       }
       if (flags[0] === "sync") {

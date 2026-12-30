@@ -1084,3 +1084,27 @@ def test_cost_group_totals(harness, tmp_path):
         assert data["withinBudget"]
     assert "lib (2)" in harness("cost", "--group", "dir")
     harness("cost", "--group", "unknown", status=1)
+
+
+@pytest.mark.parametrize("trailing", ["", "\n"])
+def test_prune_preview_matches_rotation_without_writes(harness, tmp_path, trailing):
+    harness("init")
+    memory = tmp_path / "MEMORY.md"
+    archive = tmp_path / "MEMORY.archive.md"
+    memory.write_text(("a" * 799 + "\n") * 10 + "overflow")
+    archive.write_text("\n".join(["note"] * 500) + trailing)
+
+    def state():
+        return {p: p.read_bytes() for p in tmp_path.rglob("*") if p.is_file()}
+
+    before = state()
+    preview = harness("memory", "prune", "--dry-run")
+    dropped = 4 if trailing else 3
+    assert f"1 line to archive, {dropped} archive lines to drop" in preview
+    harness("memory", "prune", "--dryrun", status=1)
+    assert state() == before
+    assert f"{500 + dropped} -> 500 lines" in harness("memory", "prune")
+    assert "overflow" in archive.read_text()
+    harness("optimizations", "disable", "archive-rotate")
+    archive.write_text("a\n" * 510)
+    assert "0 archive lines to drop" in harness("memory", "prune", "--dry-run")
