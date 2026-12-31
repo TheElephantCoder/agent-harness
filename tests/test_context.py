@@ -127,3 +127,28 @@ def test_context_cites_source_lines_across_control_characters(context, tmp_path,
     staged = context(*args, "--staged", "--markdown")
     assert "billing.txt:2\n" in staged
     assert "2 | retry payment\n" in staged
+
+
+@pytest.mark.parametrize("tail", ["", "z" * 300], ids=["end", "middle"])
+def test_context_keeps_late_matches_in_long_lines(context, tmp_path, tail):
+    # Case folding expands each ß into two characters. Source offsets must stay intact.
+    body = "header\n" + "ß" * 300 + "\t\x1b[31mLostPayment" + tail
+    track(tmp_path, **{"billing.txt": body})
+    args = ["lostpayment", "--lines", "1"]
+    row, = json.loads(context(*args, "--json"))["files"]
+    assert row["line"] == 2 and row["start"] == 1
+    header, excerpt = row["lines"]
+    assert header == "header"
+    assert len(excerpt) <= 240 and excerpt.startswith("…")
+    assert "LostPayment" in excerpt and "\x1b" not in excerpt
+    assert excerpt.endswith("…" if tail else "LostPayment")
+    assert excerpt in context(*args, "--staged", "--markdown")
+    assert excerpt in context(*args)
+    assert "ß" * 239 + "…" in context("--staged", "--lines", "1")
+
+
+def test_context_preserves_match_crossing_excerpt_boundary(context, tmp_path):
+    track(tmp_path, **{"events.txt": "x" * 235 + "FirstMatch" + "z" * 300 + "later"})
+    result = context("later firstmatch", "--lines", "0")
+    assert "FirstMatch" in result
+    assert "later" not in result

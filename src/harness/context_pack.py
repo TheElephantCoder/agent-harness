@@ -76,10 +76,39 @@ def sources(args):
             continue
 
 
-def excerpt(line):
+def excerpt(line, terms=()):
     # Control characters, including terminal escape sequences, are never rendered.
     clean = "".join(c if c.isprintable() else " " for c in line.expandtabs(4))
-    return clean if len(clean) <= 240 else clean[:239] + "…"
+    if len(clean) <= 240:
+        return clean
+
+    prefix = clean[:239]
+    if not terms:
+        return prefix + "…"
+    folded = clean.casefold()
+    hit = min(((pos, len(term)) for term in terms if (pos := folded.find(term)) >= 0),
+              default=None)
+    if hit is None:
+        return prefix + "…"
+    offset, width = hit
+    if offset + width <= len(prefix.casefold()):
+        return prefix + "…"
+
+    # Case folding can expand a character, so translate the hit back to the
+    # sanitized line before slicing. Reserve space for both ellipses.
+    if len(folded) != len(clean):
+        consumed = 0
+        for index, char in enumerate(clean):
+            consumed += len(char.casefold())
+            if consumed > offset:
+                offset = index
+                break
+    start = offset - max(0, (238 - width) // 2)
+    if start <= 0:
+        return prefix + "…"
+    if start + 239 >= len(clean):
+        return "…" + clean[-239:]
+    return "…" + clean[start:start + 238] + "…"
 
 
 def rank(path, text, terms, radius):
@@ -106,7 +135,7 @@ def rank(path, text, terms, radius):
     if radius is not None:
         start = max(0, anchor - radius)
         row["start"] = start + 1
-        row["lines"] = [excerpt(s) for s in lines[start:anchor + radius + 1]]
+        row["lines"] = [excerpt(s, matches) for s in lines[start:anchor + radius + 1]]
     return row
 
 
